@@ -870,7 +870,7 @@ fn sockets_out(n: &GraphNode, g: &StoredGraph) -> Vec<String> {
 }
 
 /// The canvas: boxes, socket rows and links; pan, zoom and select.
-fn graph_canvas(ui: &mut Ui, g: &StoredGraph, w: &mut GraphWindow) {
+pub(crate) fn graph_canvas(ui: &mut Ui, g: &StoredGraph, w: &mut GraphWindow) {
     let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0., theme::workspace::list());
