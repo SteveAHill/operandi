@@ -11,6 +11,7 @@ pub(crate) mod materialx_ui_tests;
 pub(crate) mod node_edit_ui;
 #[cfg(test)]
 pub(crate) mod node_edit_ui_tests;
+pub(crate) mod node_graph_canvas;
 #[cfg(test)]
 pub(crate) mod node_graph_canvas_tests;
 pub(crate) mod node_material_ui;

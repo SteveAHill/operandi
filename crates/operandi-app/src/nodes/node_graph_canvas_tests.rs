@@ -446,3 +446,54 @@ fn as_rendered_keeps_pan_and_zoom() {
         );
     }
 }
+
+/// The model the canvas draws: a box per node in the material's order,
+/// read only and unmovable, and a wire per link whose ends exist (a link
+/// from a node that isn't there draws nothing; a shared name resolves to
+/// the first node, as before).
+#[test]
+fn graph_model_has_a_box_per_node_and_a_wire_per_resolvable_link() {
+    use crate::node_canvas::model::{Interaction, PortRef, Side};
+    let g = graph();
+    let m = crate::nodes::node_graph_canvas::graph_model(&g, Some(3));
+    assert_eq!(m.interaction, Interaction::ReadOnly);
+    let ids: Vec<&str> = m.boxes.iter().map(|b| b.id.0.as_str()).collect();
+    assert_eq!(ids, ["0", "1", "2", "3", "4"]);
+    assert!(m.boxes.iter().all(|b| !b.movable && !b.hidden));
+    let selected: Vec<bool> = m.boxes.iter().map(|b| b.selected).collect();
+    assert_eq!(selected, [false, false, false, true, false]);
+    // Shader: four linked inputs (the Ghost link's Normal too) and Metallic.
+    let shader = &m.boxes[3];
+    assert_eq!(shader.rect, [-200., -100., 160., 28. + 16. * 5.]);
+    let ins: Vec<(&str, f32)> = shader
+        .ports
+        .iter()
+        .filter(|p| p.side == Side::Input)
+        .map(|p| (p.name.as_str(), p.y))
+        .collect();
+    assert_eq!(
+        ins,
+        [
+            ("Roughness", 36.),
+            ("Base Color", 52.),
+            ("Emission Color", 68.),
+            ("Normal", 84.),
+            ("Metallic", 100.)
+        ]
+    );
+    let wires: Vec<(&str, PortRef)> = m
+        .wires
+        .iter()
+        .map(|w| (w.id.as_str(), w.from.clone()))
+        .collect();
+    assert_eq!(
+        wires,
+        [
+            ("0", PortRef::new("0", "Fac", Side::Output)),
+            ("1", PortRef::new("0", "Color", Side::Output)),
+            ("2", PortRef::new("2", "Color", Side::Output)),
+            ("4", PortRef::new("3", "BSDF", Side::Output)),
+        ],
+        "no wire for the Ghost link"
+    );
+}
