@@ -8,7 +8,7 @@ use super::nav::CanvasNav;
 use super::paint::{Overlay, paint};
 use super::style::{CanvasStyle, KeyFocus};
 use super::view::{CanvasView, Transform};
-use eframe::egui::{Key, PointerButton, Response, Sense, Ui};
+use eframe::egui::{Key, PointerButton, Rect, Response, Sense, Ui};
 
 /// What a level hands the canvas each frame.
 pub(crate) struct CanvasInput<'a> {
@@ -37,7 +37,24 @@ pub(crate) fn show(
     view: &mut CanvasView,
     input: &CanvasInput,
 ) -> CanvasOutput {
+    show_fitting(ui, state, view, input, None)
+}
+
+/// `show`, first framing the page bounds `fit` (with the style's `fit`)
+/// in the panel, before this frame's input. A level that fits on first
+/// show (the Node View) passes its bounds while its view isn't fitted:
+/// only the canvas knows the panel's rectangle before it draws.
+pub(crate) fn show_fitting(
+    ui: &mut Ui,
+    state: &mut CanvasState,
+    view: &mut CanvasView,
+    input: &CanvasInput,
+    fit: Option<Rect>,
+) -> CanvasOutput {
     let (panel, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+    if let Some(bounds) = fit {
+        view.fit(panel, input.style.anchor, bounds, input.style.fit);
+    }
     let takes_focus = input.style.keys == KeyFocus::HoveredOrFocused;
     if takes_focus && (response.clicked() || response.drag_started()) {
         // Keys follow the canvas the user last touched (the Schematic).

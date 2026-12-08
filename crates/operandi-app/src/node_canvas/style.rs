@@ -119,6 +119,49 @@ impl WireWidth {
     }
 }
 
+/// What text does when the zoom makes it smaller than `min` points.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SmallText {
+    /// Leave it out.
+    Hide,
+    /// Draw it at `min`.
+    Clamp,
+}
+
+/// A text size: `size` page units, so `size * zoom` points, kept at most
+/// `max` points; below `min` points it is hidden or held at `min`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TextSize {
+    pub size: f32,
+    pub min: f32,
+    pub max: f32,
+    pub small: SmallText,
+}
+
+impl TextSize {
+    /// The size in points at `zoom`, or `None` when it isn't drawn.
+    pub(crate) fn at(self, zoom: f32) -> Option<f32> {
+        let points = self.size * zoom;
+        if points >= self.min {
+            Some(points.min(self.max))
+        } else {
+            match self.small {
+                SmallText::Hide => None,
+                SmallText::Clamp => Some(self.min),
+            }
+        }
+    }
+}
+
+/// Which corners of a box's header band are rounded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HeaderCorners {
+    /// The top two, so the band meets the body square.
+    Top,
+    /// All four (the Node Material graph's look).
+    All,
+}
+
 /// Colours and sizes the canvas draws with. Boxes, ports and wires bring
 /// their own colours in the model; these are the canvas's own.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -137,12 +180,16 @@ pub(crate) struct PaintStyle {
     pub port_min: f32,
     /// Port labels are left out below this zoom.
     pub label_min_zoom: f32,
-    /// Title and label text size in page units, and the smallest size in
-    /// points drawn at all.
-    pub text_size: f32,
-    pub text_min: f32,
+    /// Box titles' text size.
+    pub title: TextSize,
+    /// Port labels' text size.
+    pub label: TextSize,
+    /// Port labels' colour; `None` uses the box's text colour.
+    pub label_colour: Option<Color32>,
     /// Box corner rounding in page units.
     pub corner: f32,
+    /// Which corners of a box's header band are rounded.
+    pub header_corners: HeaderCorners,
     /// The wire being drawn is a curve like a finished wire (true) or a
     /// straight line (false).
     pub drag_curve: bool,
@@ -189,6 +236,14 @@ const WIRE_SPREAD: f32 = 30.;
 const WIRE_HIT: f32 = 6.;
 /// The Node View's stub hover radius, in points.
 const STUB_HIT: f32 = 8.;
+/// Title and label text for tests and new canvases: 12 page units,
+/// left out below 6 points.
+const TEXT: TextSize = TextSize {
+    size: 12.,
+    min: 6.,
+    max: f32::INFINITY,
+    small: SmallText::Hide,
+};
 /// A neutral dark look for tests and new canvases.
 const PAINT: PaintStyle = PaintStyle {
     background: Some(Color32::from_gray(32)),
@@ -199,9 +254,11 @@ const PAINT: PaintStyle = PaintStyle {
     port_radius: 4.,
     port_min: 2.,
     label_min_zoom: 0.5,
-    text_size: 12.,
-    text_min: 6.,
+    title: TEXT,
+    label: TEXT,
+    label_colour: None,
     corner: 4.,
+    header_corners: HeaderCorners::Top,
     drag_curve: true,
 };
 
