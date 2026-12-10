@@ -82,7 +82,9 @@ It keeps that size until you quit Operandi.
 
 Space is only the default key. To use another, change **Mini Properties**
 in **Edit > Input Map…**; Space is then free for any
-other action, such as **Select Next Mode**.
+other action, such as **Select Next Mode**. The first time Space opens
+Mini Properties, a note offers to make that swap for you (see
+[Selection modes](../selection/selection-modes.md#space-for-the-selection-modes)).
 
 ## Related
 

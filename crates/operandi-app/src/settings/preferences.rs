@@ -158,6 +158,10 @@ pub struct InputPreferences {
     /// (trackball_offer.rs). Files from before it load it unshown.
     #[serde(default)]
     pub trackball_offered: bool,
+    /// The one-time "Space for selection modes?" note has been shown
+    /// (space_mode_keys.rs). Files from before it load it unshown.
+    #[serde(default)]
+    pub space_offered: bool,
     /// Input > Mouse Actions (G8, mouse_actions.rs); missing in files
     /// saved before it existed, which load the factory chords.
     #[serde(default)]
@@ -177,6 +181,7 @@ impl Default for InputPreferences {
             pen_pressure_size: false,
             key_toggles: true,
             trackball_offered: false,
+            space_offered: false,
             mouse_actions: Default::default(),
         }
     }

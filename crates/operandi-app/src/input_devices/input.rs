@@ -488,6 +488,11 @@ pub const ACTIONS: &[(&str, &str)] = &[
     // remappable (Jason, 2026-11-30), e.g. Space for Select Next Mode.
     (crate::mini_properties::ACTION, "Space"),
     ("Select Next Mode", "Alt+Shift+Space"),
+    // Items and back to the last component mode (space_mode_keys.rs).
+    (
+        crate::input_devices::space_mode_keys::TOGGLE_ACTION,
+        "Shift+Space",
+    ),
     // macOS standard chords, requested by Jason (undo is not in the
     // default-shortcuts spec). Text fields keep their own Cmd+Z.
     ("Undo", "Cmd+Z"),
