@@ -73,6 +73,7 @@ These are the keys Operandi starts with. You can change any of them in the **Inp
 | Drop | **Q** |
 | Mini Properties | **Space** |
 | Select Next Mode | **Alt+Shift+Space** |
+| Toggle Item Mode | **Shift+Space** |
 | Undo | **Ctrl+Z** |
 | Cut Selection | **Ctrl+X** |
 | Copy Selection | **Ctrl+C** |

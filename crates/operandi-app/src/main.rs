@@ -449,6 +449,24 @@ type EdgeCache = std::collections::HashMap<
         std::sync::Arc<Vec<(u32, u32)>>,
     ),
 >;
+/// Small things kept until quit: Mini Properties' size, the last
+/// component mode (for Toggle Item Mode) and the one-time notes while
+/// they show (space_mode_keys.rs, trackball_offer.rs).
+#[derive(Default)]
+struct UntilQuit {
+    /// The size Mini Properties' corner was dragged to (UIC-66); it opens
+    /// that size next time.
+    mini_properties_size: Option<Vec2>,
+    /// The last Vertex, Edge or Polygon mode (space_mode_keys.rs).
+    last_component_mode: Option<operandi_core::Mode>,
+    /// When the "Try Trackball Rotation?" note started to show
+    /// (trackball_offer.rs).
+    trackball_offer: Option<f64>,
+    /// The "Space for selection modes?" note: asked for, and when it
+    /// started to show (space_mode_keys.rs).
+    space_offer: Option<Option<f64>>,
+}
+
 #[derive(Default)]
 struct PanelPopovers {
     /// The Panels pie's panel popover (panel_popover.rs).
@@ -715,9 +733,6 @@ struct Operandi {
     mini_properties: Option<mini_properties::MiniProperties>,
     /// Where the next Mini Properties opens (the pointer at the Space tap).
     mini_properties_anchor: Option<Pos2>,
-    /// The size Mini Properties' corner was dragged to (UIC-66); kept until
-    /// quit, so it opens that size next time.
-    mini_properties_size: Option<Vec2>,
     /// N03: where the in-window pop-overs (Mini Properties, Smooth Shift's
     /// mini window) were last drawn. Presses there belong to them, not to
     /// the viewport under them.
@@ -1024,9 +1039,9 @@ struct Operandi {
     gpu: String,
     viewport_gpu: Option<gpu::ViewportGpu>,
     last_drawable: [u32; 2],
-    /// When the one-time Trackball Rotation offer appeared (egui time), while
-    /// it shows (trackball_offer.rs).
-    trackball_offer: Option<f64>,
+    /// Kept until quit: Mini Properties' size, the last component mode,
+    /// the one-time notes (UntilQuit).
+    until_quit: UntilQuit,
     /// UIC-189: floating windows are on top this frame (an Operandi window
     /// has the keyboard), and when one last had it (floating_level.rs).
     floating_on_top: bool,
@@ -1688,7 +1703,6 @@ impl Operandi {
             surface_mini_properties: false,
             mini_properties: None,
             mini_properties_anchor: None,
-            mini_properties_size: None,
             overlay_rects: Vec::new(),
             item_fields: BTreeMap::new(),
             item_field_owner: None,
@@ -1854,7 +1868,7 @@ impl Operandi {
             gpu: "GPU unavailable".into(),
             viewport_gpu: None,
             last_drawable: [0, 0],
-            trackball_offer: None,
+            until_quit: Default::default(),
             floating_on_top: false,
             floating_focused_at: None,
             viewport_rect: Rect::NOTHING,
@@ -1947,6 +1961,9 @@ impl Operandi {
         ));
         std::fs::create_dir(&root).expect("create exclusive app test data root");
         let mut app = Self::empty_at(root.clone());
+        // Test apps are past the one-time Space note (space_mode_keys.rs),
+        // so Space opens Mini Properties and nothing else.
+        app.input_preferences.space_offered = true;
         app.environment.scratch = Some(std::sync::Arc::new(app_environment::ScratchRoot(root)));
         app
     }
@@ -3936,6 +3953,7 @@ impl Operandi {
         }
         overlay_rects.extend(self.channel_panel(ctx));
         overlay_rects.extend(self.mini_properties_window(ctx));
+        overlay_rects.extend(self.space_offer_ui(ctx));
         overlay_rects.extend(self.panel_popover_frame(ctx));
         self.overlay_rects = overlay_rects;
         self.workspace_dialogs(ctx);
@@ -4156,6 +4174,7 @@ impl eframe::App for Operandi {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         self.remember_action_context();
+        self.remember_component_mode();
         self.settle_topology_pen();
         self.apply_render_preferences();
         let dropped: Vec<_> = ctx.input(|i| {
