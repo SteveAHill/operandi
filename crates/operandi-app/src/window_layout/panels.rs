@@ -1493,6 +1493,80 @@ mod history_widget_tests {
     }
 
     #[test]
+    fn in_window_menu_bar_scrolls_an_overflowing_menu_without_painting_a_scrollbar() {
+        let mut app = app();
+        let ctx = context();
+        let track_color = Color32::from_rgb(255, 0, 255);
+        ctx.style_mut(|style| {
+            style.spacing.scroll = egui::style::ScrollStyle::solid();
+            style.visuals.extreme_bg_color = track_color;
+        });
+        let mut time = 0.0;
+        let mut frame = |height, events| {
+            time += 0.1;
+            ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1800., height))),
+                    focused: true,
+                    time: Some(time),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.toolbar(ctx),
+            )
+        };
+        let file = texts(&frame(600., vec![]))
+            .into_iter()
+            .find(|(text, _)| text == "File")
+            .expect("File menu")
+            .1;
+        for pressed in [true, false] {
+            frame(
+                600.,
+                vec![Event::PointerButton {
+                    pos: file,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        assert!(Popup::is_any_open(&ctx), "the File menu should be open");
+        frame(360., vec![]);
+        let open = frame(360., vec![]);
+        let open_texts = texts(&open);
+        let new = open_texts
+            .iter()
+            .find(|(text, _)| text == "New")
+            .unwrap_or_else(|| panic!("missing first menu entry: {open_texts:?}"))
+            .1;
+        assert!(
+            open.shapes.iter().all(
+                |shape| !matches!(&shape.shape, Shape::Rect(rect) if rect.fill == track_color)
+            ),
+            "the overflowing menu painted a scrollbar track"
+        );
+        frame(
+            360.,
+            vec![
+                Event::PointerMoved(new),
+                Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: vec2(0., -120.),
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+        let scrolled = texts(&frame(360., vec![]));
+        assert!(
+            scrolled
+                .iter()
+                .all(|(text, pos)| text != "New" || pos.y < new.y),
+            "the scroll wheel should move the menu entries"
+        );
+    }
+
+    #[test]
     fn in_window_menu_bar_paints_only_hovered_and_open_titles() {
         let mut app = app();
         let ctx = context();
