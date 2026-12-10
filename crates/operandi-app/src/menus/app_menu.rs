@@ -355,10 +355,15 @@ impl Operandi {
                     .show(|ui| {
                         // Keep long menus below the bar so every title can
                         // still receive pointer input in a short window.
+                        // UIC-10: wheel scrolling keeps commands reachable
+                        // without painting a scrollbar in the dropdown.
                         let frame_height = Frame::popup(ui.style()).total_margin().sum().y;
                         let available_height =
                             ctx.content_rect().bottom() - response.rect.bottom() - frame_height;
                         ScrollArea::vertical()
+                            .scroll_bar_visibility(
+                                egui::scroll_area::ScrollBarVisibility::AlwaysHidden,
+                            )
                             .max_height(available_height.max(0.0))
                             .show(ui, |ui| {
                                 self.show_in_window_menu(ui, ctx, menu, drag_release)
