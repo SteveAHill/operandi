@@ -2519,8 +2519,8 @@ Readings of my own, for Jason to confirm:
 
 ### Light properties Tier 2 (light-properties-t2, 2026-11-06), provisional
 
-Built with the spec's picks LPQ-02 (cylinder tube along local X, ends
-dark), LPQ-03 (Physical Sun rows grey while it's off) and LPQ-04 (our own
+Built with the spec's picks LPQ-02 (cylinder tube: answered 2026-12-11,
+along local Z, centred on the item, ends dark; was local X), LPQ-03 (Physical Sun rows grey while it's off) and LPQ-04 (our own
 city list, default San Francisco 37.53° N, 122.30° W, UTC−8). Light
 Linking (LP-30..32) is **not built**: Operandi has no item groups yet
 (LPQ-05), and inventing them is out of scope.
