@@ -116,6 +116,44 @@ impl TransformStack {
             .fold(DMat4::IDENTITY, |m, slot| m * slot_matrix(slot, transform))
     }
 
+    /// The matrix of the primaries' span for a wanted whole placement:
+    /// `placement = A · (move · turn · shear · scale) · B`, where A is the
+    /// product of the added entries above the primaries and B of those below,
+    /// so this returns `A⁻¹ · placement · B⁻¹`. The added entries stay fixed
+    /// (ITS-02). Provisional: refuses when an added entry sits between the
+    /// primaries or they are reordered, since the span then is no plain
+    /// move · turn · scale.
+    pub fn primaries_for(&self, transform: &Transform, placement: DMat4) -> Result<DMat4, String> {
+        let at = |kind| {
+            self.slots
+                .iter()
+                .position(|s| matches!(s, StackSlot::Primary(k) if *k == kind))
+        };
+        let (Some(p), Some(r), Some(s)) = (
+            at(StackKind::Position),
+            at(StackKind::Rotation),
+            at(StackKind::Scale),
+        ) else {
+            return Err("The transform stack lost a primary entry".into());
+        };
+        if r != p + 1 || s != r + 1 {
+            return Err(
+                "Can't solve the item's channels: its Position, Rotation and Scale are not in one block"
+                    .into(),
+            );
+        }
+        let product = |slots: &[StackSlot]| {
+            slots
+                .iter()
+                .fold(DMat4::IDENTITY, |m, slot| m * slot_matrix(slot, transform))
+        };
+        let (above, below) = (product(&self.slots[..p]), product(&self.slots[s + 1..]));
+        if above.determinant().abs() < 1e-12 || below.determinant().abs() < 1e-12 {
+            return Err("An added transform entry can't be inverted".into());
+        }
+        Ok(above.inverse() * placement * below.inverse())
+    }
+
     /// The added entry at `index`, if that row is one.
     pub fn extra(&self, index: usize) -> Option<&StackEntry> {
         match self.slots.get(index)? {
@@ -213,6 +251,27 @@ mod tests {
             shear: DVec3::new(0.2, 0.0, -0.1),
             ..Transform::default()
         }
+    }
+
+    #[test]
+    fn primaries_for_gives_back_the_primaries_matrix() {
+        let t = turned();
+        let mut stack = TransformStack::default();
+        stack.insert(0, StackKind::Position, "A".into()).unwrap();
+        stack.extra_mut(0).unwrap().value = DVec3::new(5., 0., 1.);
+        let end = stack.slots.len();
+        stack.insert(end, StackKind::Scale, "B".into()).unwrap();
+        stack.extra_mut(end).unwrap().value = DVec3::new(2., 3., 1.);
+        let got = stack.primaries_for(&t, stack.matrix(&t)).unwrap();
+        assert!(got.abs_diff_eq(t.matrix(), TOLERANCE));
+    }
+
+    #[test]
+    fn primaries_for_refuses_split_primaries() {
+        let t = turned();
+        let mut stack = TransformStack::default();
+        stack.insert(1, StackKind::Position, "A".into()).unwrap();
+        assert!(stack.primaries_for(&t, DMat4::IDENTITY).is_err());
     }
 
     #[test]

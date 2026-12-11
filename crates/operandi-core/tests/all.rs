@@ -1181,6 +1181,8 @@ mod topology_tools;
 mod transform_duplicate;
 #[path = "transform_parity_options.rs"]
 mod transform_parity_options;
+#[path = "transform_stack_bypass.rs"]
+mod transform_stack_bypass;
 #[path = "transform_stack_commands.rs"]
 mod transform_stack_commands;
 #[path = "transform_steps.rs"]
