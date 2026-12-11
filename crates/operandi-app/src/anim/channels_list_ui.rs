@@ -1,33 +1,37 @@
-//! The Channels panel (PanelKind::Channels, spec CHL-xx): the raw list of
-//! every channel of the items it shows, one row per channel (CHL-01).
-//! Built on the shared tree list (UIC-130, bible section 10).
+//! The Channels panel (PanelKind::Channels, spec CHL-xx, v1.1 CHL-130..226):
+//! the raw list of every channel of the items it shows, one row per
+//! channel (CHL-01). Built on the shared tree list (UIC-130, bible
+//! section 10).
 //!
-//! - Follows the item selection unless Lock is on; Load adds the
-//!   selection to a locked list (CHL-10..12).
-//! - Header toggles: Animated Only, Transform Channels, Item Channels
-//!   (CHL-14..17); the Options menu picks Group by Item or Flat List
-//!   (CHL-20, 23) and Show Merged (CHL-30).
-//! - By item: each item is a node; its Position, Rotation and Scale sit in
-//!   their own nodes, titled "Position (Item)" (CHL-21), then the item's
-//!   other channels in their own order, user channels last (CHL-24).
-//! - Rows show display names; the internal name is in the tooltip (CHL-29).
-//! - Merged: one row per channel for all the items (the union, CHL-31a);
-//!   values that differ show "(mixed)" (CHL-31).
-//! - Columns: the channel status light (UIC-112, CHL-60), Name, Value.
-//!   The light click keys the channel and selects its row (CHL-61, 61a).
-//!   Name click selects the channel; Shift for a range, Cmd/Ctrl adds or
-//!   removes (CHL-64, UIC-30..32). Value uses the shared channel field
-//!   with drag-scrubbing off (CHL-58, CHL-121).
+//! - Follows the item selection unless Lock is on; Load Selected adds the
+//!   selection's items at the top of a locked list (CHL-10..12, 134).
+//! - The header is icon buttons (CHL-130..133): Lock, Load Selected, then
+//!   Group Members, Animated Only, Transform Channels, Item Channels and
+//!   Search; a toggle that is on has an orange frame. The gear at its right
+//!   end holds the view options (CHL-200: in the reference it sits in the
+//!   tab bar; Operandi's panel tabs are a vertical strip with no room for
+//!   it, provisional).
+//! - Rows: channels_list_rows.rs (CHL-140..151). Values: flat text,
+//!   channel_value_editors.rs and channels_list_values.rs (CHL-220..225).
+//!   S marks: channels_list_icons.rs (CHL-160..165). Haul:
+//!   channels_list_haul.rs (CHL-180..185).
+//! - Columns Name | Value | S | Source | Haul (CHL-170, Jason 2026-12-11:
+//!   the reference's order over UIC-135's). Right-click a column header to
+//!   hide or show one (CHL-171); drag a header sideways to move it
+//!   (CHL-173); drag a divider to resize (CHL-172, UIC-41).
+//! - Name click selects the channel (Shift a range, Cmd/Ctrl adds or
+//!   removes, UIC-30..32); double-click selects its X/Y/Z set (CHL-211).
+//!   The S mark's click keys the channel, never removes a key (CHL-61).
 //!
-//! Value cells live in channel_value_editors.rs; the right-click menu is
-//! in channels_list_menu.rs (CHL-80..95).
-//!
-//! Not here yet (other files, see the spec's v1 scope CHL-120): user channel rows and dialogs, Group Members (CHL-13), Show All (CHL-28: no
-//! internal channels are listed today), the Source column (CHL-42).
+//! The right-click menu is in channels_list_menu.rs (CHL-80..95); user
+//! channels in channels_list_user.rs.
+use crate::anim::channels_list_haul::{self, Hauls};
+use crate::anim::channels_list_icons::{HeaderIcon, StateMark, icon_button, paint_mark};
+pub(crate) use crate::anim::channels_list_rows::RowFor;
+use crate::anim::channels_list_rows::{self as rows_of, TRANSFORM_GROUPS};
 use crate::form::status::ChannelStatus;
 use crate::tree_list::{
-    self, Cell, ClickHow, Column, NameStyle, Selected, Side, TreeEvent, TreeHooks, TreeRow,
-    TreeSpec, TreeState,
+    self, ClickHow, Column, Side, TreeEvent, TreeHooks, TreeRow, TreeSpec, TreeState,
 };
 use crate::unavailable::Gate;
 use crate::*;
@@ -36,42 +40,73 @@ use operandi_core::channel_state::{self, ChannelState};
 use operandi_core::channels::{self, ChannelType, Target};
 use std::collections::{BTreeSet, HashMap};
 
-/// Column indices. Jason (2026-12-11) chose the reference's order for
-/// this panel over UIC-135's state-first order: Name, Value, S, Source
-/// (CHL-40). S and Source are word-headed value columns.
-const VALUE: usize = 1;
-const LIGHT: usize = 2;
-const SOURCE: usize = 3;
-/// The Value column's starting width: room for "-1234.567 m" (UIC-113).
-const VALUE_WIDTH: f32 = 110.;
-/// The S column: one status light wide (UIC-112).
-const S_WIDTH: f32 = 22.;
-/// The Source column's starting width (it fills what's left).
-const SOURCE_WIDTH: f32 = 60.;
+/// The columns after Name, in the reference's default order (CHL-170).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Col {
+    Value,
+    State,
+    Source,
+    Haul,
+}
 
-pub(crate) fn spec() -> TreeSpec {
-    TreeSpec {
-        id: "channels-list",
-        columns: vec![
-            Column::name(),
-            Column::value("Value", VALUE_WIDTH, "The channel's value now"),
-            Column::value(
-                "S",
-                S_WIDTH,
-                "Channel status: click a channel's light to set a key here",
-            ),
-            Column::value(
-                "Source",
-                SOURCE_WIDTH,
-                "Where the value comes from: keys, an edit not keyed yet, a link, or a render pass",
-            ),
-        ],
-        own_search: false,
-        last_fills: true,
+impl Col {
+    pub(crate) const ALL: [Col; 4] = [Col::Value, Col::State, Col::Source, Col::Haul];
+
+    /// The header word and the header menu's name (CHL-171).
+    fn heading(self) -> (&'static str, &'static str) {
+        match self {
+            Col::Value => ("Value", "Value"),
+            Col::State => ("S", "State"),
+            Col::Source => ("Source", "Source"),
+            Col::Haul => ("Haul", "Selectable Channel Hauling"),
+        }
+    }
+
+    /// Starting widths at a 451 pt panel (CHL-170).
+    fn width(self) -> f32 {
+        match self {
+            Col::Value => 70.,
+            Col::State => 20.,
+            Col::Source => 75.,
+            Col::Haul => 38.,
+        }
+    }
+
+    fn tip(self) -> &'static str {
+        match self {
+            Col::Value => "The channel's value now",
+            Col::State => "Channel state: click a channel's mark to set a key here",
+            Col::Source => {
+                "Where the value comes from: keys, an edit not keyed yet, a link, or a render pass"
+            }
+            Col::Haul => "Which mouse button and drag direction haul the channel in the 3D view",
+        }
     }
 }
 
-/// How rows are grouped (CHL-20, 23).
+/// The list's columns for the shown `cols` (CHL-170, 171). Name takes the
+/// width left over (CHL-172).
+pub(crate) fn spec_for(cols: &[Col]) -> TreeSpec {
+    let mut columns = vec![Column::name()];
+    columns.extend(
+        cols.iter()
+            .map(|c| Column::value(c.heading().0, c.width(), c.tip())),
+    );
+    TreeSpec {
+        id: "channels-list",
+        columns,
+        own_search: false,
+        last_fills: false,
+    }
+}
+
+/// The list with the default columns.
+#[cfg(test)]
+pub(crate) fn spec() -> TreeSpec {
+    spec_for(&Col::ALL)
+}
+
+/// How rows are grouped (CHL-20, 23, 200).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Grouping {
     #[default]
@@ -88,6 +123,12 @@ pub(crate) struct ViewOptions {
     pub animated_only: bool,
     pub transforms: bool,
     pub item_channels: bool,
+    /// CHL-138, 201: list the picked group's members.
+    pub group_members: bool,
+    /// CHL-200 Show Add Transform Entries.
+    pub add_transforms: bool,
+    /// The shown columns after Name, in order (CHL-171, 173).
+    pub columns: Vec<Col>,
 }
 
 impl Default for ViewOptions {
@@ -98,23 +139,11 @@ impl Default for ViewOptions {
             animated_only: false,
             transforms: true,
             item_channels: true,
+            group_members: false,
+            add_transforms: true,
+            columns: Col::ALL.to_vec(),
         }
     }
-}
-
-/// What a row stands for.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum RowFor {
-    /// An item's node (with merged items, the first item's).
-    Item(u64),
-    /// An item's Position, Rotation or Scale node ("pos", "rot", "scl").
-    Transform(u64, &'static str),
-    /// One channel; merged, the same channel of every listed item that
-    /// has it (the first item's first).
-    Channel(Vec<ChannelKey>),
-    /// The greyed "(add user channel)" row at the end of an item's node
-    /// (CHL-25, channels_list_user.rs).
-    AddUser(u64),
 }
 
 /// The panel's view state (not scene data, not undone).
@@ -123,18 +152,16 @@ pub(crate) struct ChannelsList {
     pub(crate) tree: TreeState<u32>,
     /// What each row key stood for when last drawn (key = index).
     pub(crate) rows: Vec<RowFor>,
-    /// Folded nodes by their row (UIC-35, CHL-27).
+    /// Folded nodes by their row (UIC-35, CHL-27), and opened link lists.
     pub(crate) closed: BTreeSet<String>,
     pub(crate) options: ViewOptions,
     /// CHL-11: the items a locked list keeps showing.
     pub(crate) locked: Option<Vec<u64>>,
     /// The open Create / Edit / Change Type dialog (channels_list_user.rs).
     pub(crate) user_dialog: Option<crate::anim::channels_list_user::UserDialog>,
+    /// Haul assignments (CHL-183, session only, provisional).
+    pub(crate) hauls: Hauls,
 }
-
-/// The transform node groups, in order, with their titles (CHL-21).
-const TRANSFORM_GROUPS: [(&str, &str); 3] =
-    [("pos", "Position"), ("rot", "Rotation"), ("scl", "Scale")];
 
 /// The channel names the panel lists for item `id`, in order: every
 /// keyable channel (transforms first, animation.rs), then the channels
@@ -211,237 +238,11 @@ pub(crate) fn display_name(scene: &operandi_core::Scene, key: &ChannelKey) -> St
 }
 
 /// An item row's name.
-fn item_name(scene: &operandi_core::Scene, id: u64) -> String {
+pub(crate) fn item_name(scene: &operandi_core::Scene, id: u64) -> String {
     let label = crate::anim::channel_panel_ui::row_label(scene, &ChannelKey::new(id, ""));
     label
         .split_once(" : ")
         .map_or(label.clone(), |(i, _)| i.to_owned())
-}
-
-/// Whether `key` passes the header toggles (CHL-14..16).
-fn shown(scene: &operandi_core::Scene, o: &ViewOptions, key: &ChannelKey) -> bool {
-    let transform = key.transform_part().is_some();
-    if transform && !o.transforms || !transform && !o.item_channels {
-        return false;
-    }
-    !o.animated_only
-        || scene
-            .animation
-            .channels
-            .get(key)
-            .is_some_and(|c| !c.curve.is_empty())
-}
-
-/// Each node's channel rows: one node per item, or merged one node for
-/// all of them whose rows are the union by name (CHL-31a), each row
-/// holding every item's key for that channel.
-fn node_channels(
-    scene: &operandi_core::Scene,
-    items: &[u64],
-    o: &ViewOptions,
-) -> Vec<(u64, Vec<Vec<ChannelKey>>)> {
-    if !o.merged {
-        return items
-            .iter()
-            .map(|&id| {
-                let rows = listed_channels(scene, id)
-                    .into_iter()
-                    .map(|n| vec![ChannelKey::new(id, &n)])
-                    .filter(|ks| shown(scene, o, &ks[0]))
-                    .collect();
-                (id, rows)
-            })
-            .collect();
-    }
-    let lists: Vec<(u64, Vec<String>)> = items
-        .iter()
-        .map(|&id| (id, listed_channels(scene, id)))
-        .collect();
-    let mut names: Vec<&String> = Vec::new();
-    for (_, list) in &lists {
-        for n in list {
-            if !names.contains(&n) {
-                names.push(n);
-            }
-        }
-    }
-    let rows = names
-        .into_iter()
-        .map(|n| {
-            lists
-                .iter()
-                .filter(|(_, list)| list.contains(n))
-                .map(|(id, _)| ChannelKey::new(*id, n))
-                .collect::<Vec<_>>()
-        })
-        .filter(|ks| shown(scene, o, &ks[0]))
-        .collect();
-    items
-        .first()
-        .map(|&id| vec![(id, rows)])
-        .unwrap_or_default()
-}
-
-/// The rows the panel shows for `items` with options `o`, and what each
-/// stands for (index = key). `closed` folds nodes away.
-pub(crate) fn build_rows(
-    scene: &operandi_core::Scene,
-    items: &[u64],
-    o: &ViewOptions,
-    closed: &BTreeSet<String>,
-    selected: &BTreeSet<ChannelKey>,
-    columns: usize,
-) -> (Vec<TreeRow<u32>>, Vec<RowFor>) {
-    let mut out = Rows {
-        rows: Vec::new(),
-        what: Vec::new(),
-        columns,
-        selected,
-        scene,
-    };
-    let merged_count = if o.merged { items.len() } else { 1 };
-    for (id, channels) in node_channels(scene, items, o) {
-        if o.grouping == Grouping::Flat {
-            for keys in channels {
-                out.channel(keys, 0);
-            }
-            continue;
-        }
-        let name = item_name(scene, id);
-        let title = if merged_count > 1 {
-            format!("{name} [{merged_count}]")
-        } else {
-            name.clone()
-        };
-        let open = !closed.contains(&format!("item:{id}"));
-        out.node(RowFor::Item(id), title, 0, open, !channels.is_empty(), true);
-        if !open {
-            continue;
-        }
-        for (group, label) in TRANSFORM_GROUPS {
-            let in_group: Vec<&Vec<ChannelKey>> = channels
-                .iter()
-                .filter(|ks| ks[0].transform_part().is_some_and(|(g, _)| g == group))
-                .collect();
-            if in_group.is_empty() {
-                continue;
-            }
-            let open = !closed.contains(&format!("{group}:{id}"));
-            let title = format!("{label} ({name})");
-            out.node(RowFor::Transform(id, group), title, 1, open, true, false);
-            if open {
-                for keys in in_group {
-                    out.channel(keys.clone(), 2);
-                }
-            }
-        }
-        for keys in channels {
-            if keys[0].transform_part().is_none() {
-                out.channel(keys, 1);
-            }
-        }
-        out.add_user_row(id, 1);
-    }
-    (out.rows, out.what)
-}
-
-/// Collects rows as `build_rows` makes them.
-struct Rows<'a> {
-    rows: Vec<TreeRow<u32>>,
-    what: Vec<RowFor>,
-    columns: usize,
-    selected: &'a BTreeSet<ChannelKey>,
-    scene: &'a operandi_core::Scene,
-}
-
-impl Rows<'_> {
-    fn node(
-        &mut self,
-        what: RowFor,
-        title: String,
-        depth: usize,
-        open: bool,
-        kids: bool,
-        bold: bool,
-    ) {
-        let mut row = TreeRow::new(self.what.len() as u32, depth, title, self.columns);
-        row.disclosure = kids.then_some(open);
-        row.style = NameStyle {
-            bold,
-            ..Default::default()
-        };
-        row.tip = Some("Click to select all of these channels".into());
-        self.rows.push(row);
-        self.what.push(what);
-    }
-
-    /// CHL-25: the greyed row that opens Create User Channel.
-    fn add_user_row(&mut self, item: u64, depth: usize) {
-        let mut row = TreeRow::new(
-            self.what.len() as u32,
-            depth,
-            crate::anim::channels_list_user::ADD_ROW_LABEL.to_string(),
-            self.columns,
-        );
-        row.style = NameStyle {
-            dimmed: true,
-            ..Default::default()
-        };
-        row.tip = Some("Click to add a channel of your own to this item".into());
-        row.fixed = true;
-        self.rows.push(row);
-        self.what.push(RowFor::AddUser(item));
-    }
-
-    fn channel(&mut self, keys: Vec<ChannelKey>, depth: usize) {
-        let first = &keys[0];
-        let mut row = TreeRow::new(
-            self.what.len() as u32,
-            depth,
-            display_name(self.scene, first),
-            self.columns,
-        );
-        row.cells[LIGHT] = Cell::Custom;
-        row.cells[VALUE] = Cell::Custom;
-        row.cells[SOURCE] = Cell::Custom;
-        row.selected = if keys.iter().any(|k| self.selected.contains(k)) {
-            Selected::Yes
-        } else {
-            Selected::No
-        };
-        let items = if keys.len() > 1 {
-            format!(", {} items", keys.len())
-        } else {
-            String::new()
-        };
-        row.tip = Some(format!(
-            "{}{items}: click to select the channel",
-            first.channel
-        ));
-        row.fixed = true;
-        // CHL-97..99: locked, driven and divider rows draw greyed.
-        row.style.dimmed = crate::anim::channel_value_editors::greyed(self.scene, &keys);
-        self.rows.push(row);
-        self.what.push(RowFor::Channel(keys));
-    }
-}
-
-/// The keys of every channel row under the node at `index` (an item
-/// node's transform nodes' channels too).
-fn channels_under(rows: &[RowFor], index: usize) -> Vec<String> {
-    let (id, group) = match rows.get(index) {
-        Some(RowFor::Item(id)) => (*id, None),
-        Some(RowFor::Transform(id, g)) => (*id, Some(*g)),
-        _ => return Vec::new(),
-    };
-    rows.iter()
-        .filter_map(|r| match r {
-            RowFor::Channel(ks) if ks.iter().any(|k| k.item == id) => Some(ks),
-            _ => None,
-        })
-        .filter(|ks| group.is_none_or(|g| ks[0].transform_part().is_some_and(|(p, _)| p == g)))
-        .flat_map(|ks| ks.iter().map(ChannelKey::text))
-        .collect()
 }
 
 /// What a light click runs (CHL-61, 61a): select the row, then key the
@@ -502,40 +303,50 @@ struct Hooks<'a> {
     app: &'a mut Operandi,
     keys: HashMap<u32, Vec<ChannelKey>>,
     lights: HashMap<u32, Option<ChannelStatus>>,
+    /// Computed rows (matrices) and their placeholder (CHL-161, 222).
+    computed: HashMap<u32, &'static str>,
+    selected: BTreeSet<u32>,
+    columns: Vec<Col>,
     lines: Vec<String>,
     /// What the row menu chose this frame (CHL-80..95).
     chosen: Option<crate::anim::channels_list_menu::Action>,
+    /// A column header menu change (CHL-171).
+    shown_columns: Option<Vec<Col>>,
 }
 
 impl Hooks<'_> {
-    fn light_cell(&mut self, ui: &mut Ui, key: u32, keys: &[ChannelKey], rect: Rect) {
-        let status = self.lights.get(&key).copied().flatten();
-        crate::form::status::paint(
+    fn state_cell(&mut self, ui: &mut Ui, key: u32, keys: &[ChannelKey], rect: Rect) {
+        let mark = StateMark::of(self.lights.get(&key).copied().flatten());
+        paint_mark(
             ui.painter(),
             rect.center(),
-            status.unwrap_or(ChannelStatus::None),
+            mark,
             crate::anim_switch::enabled(),
         );
         let s = &self.app.editor.scene;
         let keyable = keys
             .iter()
             .all(|k| animation::keyable(s, k.item, &k.channel) || k.transform_part().is_some());
-        if !(keyable && crate::anim_switch::enabled()) {
-            return;
-        }
-        let hit = ui
-            .interact(
-                rect,
-                ui.id().with(("channels-list-light", key)),
-                Sense::click(),
-            )
-            .on_hover_text("Click to set a key here (Remove Key is in the right-click menu)");
-        if hit.clicked() {
+        let hit = ui.interact(
+            rect,
+            ui.id().with(("channels-list-light", key)),
+            Sense::click(),
+        );
+        // CHL-164: the state in words.
+        let hit = if keyable && crate::anim_switch::enabled() {
+            hit.on_hover_text(format!(
+                "{}. Click to set a key here (Remove Key is in the right-click menu)",
+                mark.words()
+            ))
+        } else {
+            hit.on_hover_text(mark.words())
+        };
+        if hit.clicked() && keyable && crate::anim_switch::enabled() {
             let at = self.app.editor.key_time();
             let lines = light_click_lines(&self.app.editor.scene, at, keys);
             self.lines.extend(lines);
         }
-        // CHL-80: the S dot opens the same menu as the name.
+        // CHL-80: the S mark opens the same menu as the name.
         hit.context_menu(|ui| {
             if let Some(action) = self.app.channels_menu(ui, keys) {
                 self.chosen = Some(action);
@@ -543,16 +354,48 @@ impl Hooks<'_> {
         });
     }
 
-    fn value_cell(&mut self, ui: &mut Ui, keys: &[ChannelKey], rect: Rect) {
+    fn value_cell(&mut self, ui: &mut Ui, key: u32, keys: &[ChannelKey], rect: Rect) {
         let mut child = ui.new_child(
             UiBuilder::new()
                 .max_rect(rect.shrink2(vec2(2., 0.)))
                 .layout(Layout::left_to_right(Align::Center)),
         );
         child.set_clip_rect(rect.intersect(ui.clip_rect()));
-        // CHL-50..57: each type shows and edits its own way.
-        let lines = self.app.channel_value_cell(&mut child, keys);
+        // CHL-50..57, 220: each type shows and edits its own way.
+        let selected = self.selected.contains(&key);
+        let lines = self.app.channel_value_cell(&mut child, keys, selected);
         self.lines.extend(lines);
+    }
+
+    fn haul_cell(&mut self, ui: &mut Ui, key: u32, keys: &[ChannelKey], rect: Rect) {
+        let ask = channels_list_haul::cell(
+            ui,
+            ui.id().with(("channels-haul", key)),
+            rect,
+            &self.app.channels_list.hauls,
+            keys,
+            self.selected.contains(&key),
+        );
+        let lines = self.app.channels_list_haul(keys, ask);
+        self.lines.extend(lines);
+    }
+
+    /// A computed row's cells: the gear and the greyed placeholder.
+    fn computed_cell(&mut self, ui: &mut Ui, col: Col, placeholder: &str, rect: Rect) {
+        match col {
+            Col::State => paint_mark(ui.painter(), rect.center(), StateMark::Computed, true),
+            Col::Value => {
+                tree_list::value_text(
+                    ui,
+                    ui.id().with(("channels-computed", rect.min.y as i32)),
+                    rect.shrink2(vec2(2., 0.)),
+                    placeholder,
+                    crate::typography::standard_font(),
+                    theme::weak_text(),
+                );
+            }
+            _ => {}
+        }
     }
 }
 
@@ -571,25 +414,37 @@ impl TreeHooks<u32> for Hooks<'_> {
     }
 
     fn cell(&mut self, ui: &mut Ui, column: usize, key: u32, rect: Rect) {
+        let Some(&col) = column.checked_sub(1).and_then(|i| self.columns.get(i)) else {
+            return;
+        };
+        if let Some(placeholder) = self.computed.get(&key).copied() {
+            self.computed_cell(ui, col, placeholder, rect);
+            return;
+        }
         let Some(keys) = self.keys.get(&key).cloned() else {
             return;
         };
-        match column {
-            LIGHT => self.light_cell(ui, key, &keys, rect),
-            VALUE => self.value_cell(ui, &keys, rect),
-            SOURCE => {
+        match col {
+            Col::State => self.state_cell(ui, key, &keys, rect),
+            Col::Value => self.value_cell(ui, key, &keys, rect),
+            Col::Haul => self.haul_cell(ui, key, &keys, rect),
+            Col::Source => {
                 let at = self.app.editor.key_time();
                 let text = source(&self.app.editor.scene, at, &keys[0]);
+                let colour = if self.selected.contains(&key) {
+                    theme::orange()
+                } else {
+                    theme::weak_text()
+                };
                 tree_list::value_text(
                     ui,
                     ui.id().with(("channels-source", key)),
                     rect,
                     &text,
                     crate::typography::standard_font(),
-                    theme::weak_text(),
+                    colour,
                 );
             }
-            _ => {}
         }
     }
 
@@ -604,105 +459,151 @@ impl TreeHooks<u32> for Hooks<'_> {
         response.dnd_set_drag_payload(drag);
         true
     }
+
+    fn has_header_menu(&self) -> bool {
+        true
+    }
+
+    /// CHL-171: tick the columns to show; Name always shows.
+    fn header_menu(&mut self, ui: &mut Ui) {
+        let mut cols = self.columns.clone();
+        for col in [Col::Haul, Col::Source, Col::State, Col::Value] {
+            let mut on = cols.contains(&col);
+            if ui.checkbox(&mut on, col.heading().1).changed() {
+                if on {
+                    cols.push(col);
+                } else {
+                    cols.retain(|c| *c != col);
+                }
+                self.shown_columns = Some(cols.clone());
+            }
+        }
+    }
+}
+
+/// The view options menu (CHL-200), behind the header's gear.
+fn options_menu(ui: &mut Ui, o: &mut ViewOptions) {
+    ui.gated(
+        Some("Operandi has no packages"),
+        egui::RadioButton::new(false, "Group by Package"),
+    );
+    ui.radio_value(&mut o.grouping, Grouping::ByItem, "Group by Item");
+    ui.radio_value(&mut o.grouping, Grouping::Flat, "Flat List");
+    ui.separator();
+    ui.gated(
+        Some("Operandi lists every channel; it has no hidden ones"),
+        egui::Checkbox::new(&mut true, "Show All"),
+    );
+    ui.checkbox(&mut o.merged, "Show Merged")
+        .on_hover_text("One row per channel for all the listed items, edited together");
+    ui.checkbox(&mut o.group_members, "Show Group Members")
+        .on_hover_text("List the members of the group picked in the Groups panel");
+    ui.separator();
+    ui.checkbox(&mut o.add_transforms, "Show Add Transform Entries")
+        .on_hover_text("The (add position), (add rotation) and (add scale) rows");
 }
 
 impl Operandi {
-    /// The items the panel lists now (CHL-10, 11).
-    pub(crate) fn channels_list_items(&self) -> Vec<u64> {
+    /// The items the panel lists now (CHL-10, 11, 138).
+    pub(crate) fn channels_list_items(&self, ctx: &egui::Context) -> Vec<u64> {
         let s = &self.editor.scene;
-        match &self.channels_list.locked {
-            Some(ids) => ids
+        if let Some(ids) = &self.channels_list.locked {
+            return ids
                 .iter()
                 .copied()
                 .filter(|&id| s.item(id).is_some())
-                .collect(),
-            None => s.selected_items(),
+                .collect();
         }
+        if self.channels_list.options.group_members
+            && let Some(group) = self
+                .picked_group(ctx)
+                .and_then(|g| s.groups.iter().find(|x| x.id == g))
+        {
+            return group
+                .members
+                .iter()
+                .copied()
+                .filter(|&id| s.item(id).is_some())
+                .collect();
+        }
+        s.selected_items()
     }
 
-    /// Lock (CHL-11) and Load (CHL-12): `lock` turns it on or off; `load`
-    /// adds the selected items to a locked list.
+    /// Lock (CHL-11, 134) and Load Selected (CHL-12): `lock` turns it on
+    /// or off; `load` puts the selected items at the top of a locked list.
     pub(crate) fn channels_list_lock(&mut self, lock: bool, load: bool) {
         let items = self.editor.scene.selected_items();
         self.channels_list.locked = match (lock, self.channels_list.locked.take()) {
             (false, _) => None,
-            (true, Some(mut ids)) => {
+            (true, Some(ids)) => {
                 if load {
-                    for id in items {
-                        if !ids.contains(&id) {
-                            ids.push(id);
-                        }
-                    }
+                    let mut out: Vec<u64> = items.clone();
+                    out.extend(ids.into_iter().filter(|id| !items.contains(id)));
+                    Some(out)
+                } else {
+                    Some(ids)
                 }
-                Some(ids)
             }
             (true, None) => Some(items),
         };
     }
 
-    /// The header (CHL-17): Lock, Load, then the toggles and the Options
-    /// menu; the funnel stays last (UIC-132).
+    /// The header (CHL-130..133): Lock, Load Selected on the left; Group
+    /// Members, Animated Only, Transform, Item Channels, a gap, Search on
+    /// the right; the options gear last (CHL-200, provisional place).
     fn channels_list_header(&mut self, ui: &mut Ui, state: &mut TreeState<u32>) {
         let mut locked = self.channels_list.locked.is_some();
         let mut load = false;
         let mut o = self.channels_list.options.clone();
-        tree_list::tool_row(ui, state, true, |ui, side| {
-            if side != Side::Left {
+        let mut search = state.search.open;
+        tree_list::tool_row(ui, state, false, |ui, side| {
+            if side == Side::Left {
+                if icon_button(ui, HeaderIcon::Lock, Some(locked), None)
+                    .on_hover_text(TIP_LOCK)
+                    .clicked()
+                {
+                    locked = !locked;
+                }
+                let why = crate::unavailable::unless(locked, "Only while the list is locked");
+                if icon_button(ui, HeaderIcon::LoadSelected, None, why)
+                    .on_hover_text(TIP_LOAD)
+                    .clicked()
+                {
+                    load = true;
+                }
                 return;
             }
-            if tree_list::toggle_button(ui, "Lock", locked)
-                .on_hover_text("Lock: keep this list when the selection changes")
+            // Right to left: the gear, Search, a gap, then the toggles.
+            let gear = icon_button(ui, HeaderIcon::Gear, None, None)
+                .on_hover_text("View options: grouping, merged rows, add-transform rows");
+            egui::Popup::menu(&gear).show(|ui| options_menu(ui, &mut o));
+            if icon_button(ui, HeaderIcon::Search, Some(search), None)
+                .on_hover_text(TIP_SEARCH)
                 .clicked()
             {
-                locked = !locked;
-            }
-            if ui
-                .gated(
-                    crate::unavailable::unless(locked, "Only while the list is locked"),
-                    egui::Button::new("Load"),
-                )
-                .on_hover_text("Add the selected items' channels to the locked list")
-                .clicked()
-            {
-                load = true;
+                search = !search;
             }
             ui.add_space(6.);
-            let toggles: [(&str, &mut bool, &str); 3] = [
-                (
-                    "Anim",
-                    &mut o.animated_only,
-                    "Animated Only: list only animated channels",
-                ),
-                (
-                    "Xfrm",
-                    &mut o.transforms,
-                    "Transform Channels: position, rotation and scale",
-                ),
-                (
-                    "Item",
-                    &mut o.item_channels,
-                    "Item Channels: every channel that isn't a transform",
-                ),
+            let toggles: [(HeaderIcon, &mut bool, &str); 4] = [
+                (HeaderIcon::ItemChannels, &mut o.item_channels, TIP_ITEM),
+                (HeaderIcon::Transform, &mut o.transforms, TIP_TRANSFORM),
+                (HeaderIcon::AnimatedOnly, &mut o.animated_only, TIP_ANIMATED),
+                (HeaderIcon::GroupMembers, &mut o.group_members, TIP_MEMBERS),
             ];
-            for (text, on, tip) in toggles {
-                if tree_list::toggle_button(ui, text, *on)
+            for (icon, on, tip) in toggles {
+                if icon_button(ui, icon, Some(*on), None)
                     .on_hover_text(tip)
                     .clicked()
                 {
                     *on = !*on;
                 }
             }
-            let r = ui
-                .button("Options ⏷")
-                .on_hover_text("How the list groups and merges");
-            egui::Popup::menu(&r).show(|ui| {
-                ui.radio_value(&mut o.grouping, Grouping::ByItem, "Group by Item");
-                ui.radio_value(&mut o.grouping, Grouping::Flat, "Flat List");
-                ui.separator();
-                ui.checkbox(&mut o.merged, "Show Merged")
-                    .on_hover_text("One row per channel for all the listed items, edited together");
-            });
         });
+        // CHL-190: closing the search row removes the filter.
+        if state.search.open && !search {
+            state.search.text.clear();
+        }
+        state.search.open = search;
         self.channels_list_lock(locked, load);
         self.channels_list.options = o;
     }
@@ -711,45 +612,98 @@ impl Operandi {
     pub(crate) fn channels_list_panel(&mut self, ui: &mut Ui, _area: Rect) {
         let mut state = std::mem::take(&mut self.channels_list.tree);
         self.channels_list_header(ui, &mut state);
-        let spec = spec();
-        let items = self.channels_list_items();
-        let (rows, what) = build_rows(
-            &self.editor.scene,
-            &items,
-            &self.channels_list.options,
-            &self.channels_list.closed,
-            &self.editor.anim.selected_channels,
-            spec.columns.len(),
-        );
-        let mut keys = HashMap::new();
-        let mut lights = HashMap::new();
-        for (i, w) in what.iter().enumerate() {
-            if let RowFor::Channel(ks) = w {
-                keys.insert(i as u32, ks.clone());
-                lights.insert(i as u32, self.row_light(ks).and_then(|l| l.status()));
-            }
-        }
-        self.channels_list.rows = what;
+        let columns = self.channels_list.options.columns.clone();
+        let spec = spec_for(&columns);
+        let items = self.channels_list_items(ui.ctx());
+        let (rows, what) = rows_of::build_rows(&rows_of::Source {
+            scene: &self.editor.scene,
+            items: &items,
+            options: &self.channels_list.options,
+            closed: &self.channels_list.closed,
+            selected: &self.editor.anim.selected_channels,
+            columns: spec.columns.len(),
+        });
+        state.name_heading = Some(rows_of::name_heading(&self.editor.scene, &items));
+        state.reorder_columns = true;
+        self.channels_list.rows = what.clone();
         let mut editors = std::mem::take(&mut self.text_editors);
-        let mut hooks = Hooks {
-            app: self,
-            keys,
-            lights,
-            lines: Vec::new(),
-            chosen: None,
-        };
+        let mut hooks = self.channels_list_hooks(&rows, &what, columns);
         let events = tree_list::show(ui, &spec, &mut state, &rows, &mut hooks, &mut editors);
-        let (mut lines, chosen) = (hooks.lines, hooks.chosen);
+        let (mut lines, chosen, shown) = (hooks.lines, hooks.chosen, hooks.shown_columns);
         // Keep the text fields the value cells registered while drawing.
         self.text_editors.extend(editors);
         self.channels_list.tree = state;
+        if let Some(cols) = shown {
+            self.channels_list.options.columns = cols;
+        }
+        if let Some((from, to)) = self.channels_list.tree.moved_column.take() {
+            self.channels_list_move_column(from, to);
+        }
         for event in events {
             lines.extend(self.channels_list_event(event));
+        }
+        if escape_over(ui) {
+            // CHL-213: Esc over the panel clears the item selection.
+            lines.push(CLEAR_ITEMS.into());
         }
         crate::anim::channels_list_drag::ghost(ui.ctx(), &self.editor.anim.selected_channels);
         self.channels_list_run(lines);
         if let Some(action) = chosen {
             self.channels_menu_run(action);
+        }
+    }
+
+    /// The per-frame hooks: each channel row's keys and state, each
+    /// computed row's placeholder.
+    fn channels_list_hooks(
+        &mut self,
+        rows: &[TreeRow<u32>],
+        what: &[RowFor],
+        columns: Vec<Col>,
+    ) -> Hooks<'_> {
+        let mut keys = HashMap::new();
+        let mut lights = HashMap::new();
+        let mut computed = HashMap::new();
+        for (i, w) in what.iter().enumerate() {
+            match w {
+                RowFor::Channel(ks) => {
+                    keys.insert(i as u32, ks.clone());
+                    lights.insert(i as u32, self.row_light(ks).and_then(|l| l.status()));
+                }
+                RowFor::Computed { placeholder, .. } => {
+                    computed.insert(i as u32, *placeholder);
+                }
+                _ => {}
+            }
+        }
+        let selected = rows
+            .iter()
+            .filter(|r| r.selected == tree_list::Selected::Yes)
+            .map(|r| r.key)
+            .collect();
+        Hooks {
+            app: self,
+            keys,
+            lights,
+            computed,
+            selected,
+            columns,
+            lines: Vec::new(),
+            chosen: None,
+            shown_columns: None,
+        }
+    }
+
+    /// CHL-173: column `from` moves to `to` (indices count Name, which
+    /// stays first).
+    fn channels_list_move_column(&mut self, from: usize, to: usize) {
+        let cols = &mut self.channels_list.options.columns;
+        if let (Some(f), Some(t)) = (from.checked_sub(1), to.checked_sub(1))
+            && f < cols.len()
+            && t < cols.len()
+        {
+            let c = cols.remove(f);
+            cols.insert(t, c);
         }
     }
 
@@ -761,14 +715,32 @@ impl Operandi {
                 let fold = match self.channels_list.rows.get(key as usize) {
                     Some(RowFor::Item(id)) => format!("item:{id}"),
                     Some(RowFor::Transform(id, g)) => format!("{g}:{id}"),
+                    Some(RowFor::TypeGroup(id)) => format!("type:{id}"),
                     _ => return Vec::new(),
                 };
-                if !self.channels_list.closed.remove(&fold) {
-                    self.channels_list.closed.insert(fold);
+                toggle(&mut self.channels_list.closed, fold);
+                Vec::new()
+            }
+            // CHL-149: the +/- opens a channel's link rows.
+            TreeEvent::Attributes(key) => {
+                if let Some(RowFor::Channel(ks)) = self.channels_list.rows.get(key as usize) {
+                    let fold = rows_of::links_fold(&ks[0]);
+                    toggle(&mut self.channels_list.closed, fold);
                 }
                 Vec::new()
             }
             TreeEvent::Click { key, how } => self.channels_list_click(key, how),
+            // CHL-211: the channel and the rest of its set.
+            TreeEvent::DoubleClick(key) => match self.channels_list.rows.get(key as usize) {
+                Some(RowFor::Channel(ks)) => {
+                    let all = rows_of::related(&self.editor.scene, &self.channels_list.rows, ks);
+                    vec![format!(
+                        "operandi.channel.select channels:{}",
+                        all.join(",")
+                    )]
+                }
+                _ => Vec::new(),
+            },
             _ => Vec::new(),
         }
     }
@@ -794,7 +766,11 @@ impl Operandi {
                 self.channels_list.open_create(item);
                 return Vec::new();
             }
-            Some(_) => channels_under(rows, key as usize),
+            Some(RowFor::AddTransform(..)) => {
+                self.status = rows_of::ADD_TRANSFORM_LATER.into();
+                return Vec::new();
+            }
+            Some(_) => rows_of::channels_under(rows, key as usize),
             None => Vec::new(),
         };
         if list.is_empty() {
@@ -823,3 +799,35 @@ impl Operandi {
         )
     }
 }
+
+/// CHL-213: what Esc over the panel runs.
+pub(crate) const CLEAR_ITEMS: &str = "select.item";
+
+/// Esc pressed with the pointer over the panel, no menu open and no field
+/// being typed in.
+fn escape_over(ui: &Ui) -> bool {
+    ui.ui_contains_pointer()
+        && ui.input(|i| i.key_pressed(Key::Escape))
+        && ui.memory(|m| m.focused().is_none())
+        && !egui::Popup::is_any_open(ui.ctx())
+}
+
+/// Adds `fold` to the set, or takes it out.
+fn toggle(set: &mut BTreeSet<String>, fold: String) {
+    if !set.remove(&fold) {
+        set.insert(fold);
+    }
+}
+
+/// Header tooltips (CHL-131): a title, then a sentence or two.
+const TIP_LOCK: &str = "Lock\n\nKeep this list as it is when the item selection changes.";
+const TIP_LOAD: &str =
+    "Load Selected\n\nWhile the list is locked, add the selected items' channels at the top.";
+const TIP_MEMBERS: &str = "Load Group Members\n\nWhen on, list the items of the group picked in \
+     the Groups panel; when off, only the selected items' own channels.";
+const TIP_ANIMATED: &str = "Load Animated Only\n\nWhen on, list only channels that have keys.";
+const TIP_TRANSFORM: &str =
+    "Load Transform Channels\n\nList each item's position, rotation and scale.";
+const TIP_ITEM: &str =
+    "Load Item Channels\n\nList each item's own channels: everything that isn't a transform.";
+const TIP_SEARCH: &str = "Search\n\nShow or hide the search row.";

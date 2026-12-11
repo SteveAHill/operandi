@@ -12,17 +12,24 @@ it as a floating palette from **Layout** > **Palettes**.
 
 | Part | What it does |
 |---|---|
-| **Lock** | While on, the list keeps the items it shows when you select others. |
-| **Load** | While locked, adds the selected items to the list. |
-| **Anim** | Shows only animated channels. |
-| **Xfrm** | Shows or hides position, rotation and scale. |
-| **Item** | Shows or hides every channel that isn't position, rotation or scale. |
-| **Options** | **Group by Item** or **Flat List**, and **Show Merged**: one row per channel for all the listed items. |
-| **F** | Search the list by channel name. |
-| Item rows | One per item, in bold. Its **Position**, **Rotation** and **Scale** sit in their own rows under it, then its other channels, user channels last. |
-| **Value** | The channel's value now. Click it to type a new one. |
-| **S** | The channel's status: grey ring at rest, red when keyed. Click it to set a key here. |
+| **Lock** (padlock) | While on, the list keeps the items it shows when you select others. |
+| **Load Selected** | While locked, puts the selected items at the top of the list. |
+| **Group Members** | Lists the members of the group picked in the **Groups** panel instead of the selection. |
+| **Animated Only** | Shows only animated channels. |
+| **Transform** | Shows or hides position, rotation and scale. |
+| **Item Channels** | Shows or hides every channel that isn't position, rotation or scale. |
+| **Search** (funnel) | Opens the search row: type part of a channel name to narrow the list. |
+| **Options** (gear) | **Group by Item** or **Flat List**, **Show Merged** (one row per channel for all the listed items), **Show Group Members** and **Show Add Transform Entries**. |
+| Name heading | The first listed item's name, or "Name, etc." when there are more. |
+| Item rows | One per item, in bold. Its **Position**, **Rotation** and **Scale** sit in their own rows under it, each with a greyed **Transform** row, then the item's type with its matrices and other channels, user channels last. |
+| Add rows | Greyed **Add Position / Rotation / Scale** rows. They do nothing yet: adding extra transforms comes with transform stacks. Hide them in **Options**. |
+| **Value** | The channel's value as plain text. Driven values are blue. |
+| **S** | A mark for the channel's state: nothing at its default, a grey dot for a changed value, green when animated, red on a key, a gear for values Operandi works out, and an arrow for a channel link. Hover it for the words. Click it to set a key here. |
 | **Source** | Where the value comes from: **keys**, **edit** (changed, not keyed yet), **link**, or the render pass that holds it. |
+| **Haul** | Drag in the cell to choose which mouse button and direction will drive the channel. The Channel Haul tool that uses it comes later. |
+
+Right-click a column heading to show or hide **Value**, **S**, **Source**
+and **Haul**. Drag a heading sideways to move its column.
 
 ## Common tasks
 
@@ -31,13 +38,19 @@ it as a floating palette from **Layout** > **Palettes**.
   item's or a Position row's name to select all its channels.
 - **Key a channel**: click its light in the **S** column. Clicking a red
   light again leaves the key where it is.
-- **Change a value**: click the value and type. **Enter** keeps it, **Esc**
+- **Select a whole set**: double-click a channel to select it with the
+  rest of its set, such as Position X, Y and Z.
+- **See a channel's links**: a linked channel has a **+**; click it to list
+  what it reads from and what it drives.
+- **Clear the item selection**: press **Esc** with the pointer over the
+  panel.
+- **Change a value**: select the row, then click the value and type. **Enter** keeps it, **Esc**
   cancels. On/off channels read **True** or **False** and flip with one
   click. Choices and item links show a small arrow; click to open the list
   (long lists have a filter). Text channels take typed text. Numbers stay
   inside the channel's minimum and maximum. One **Undo** takes it back.
-- **Greyed rows**: a channel that is locked or driven by a link, and
-  dividers, show greyed and can't be edited here.
+- **Greyed rows**: a locked channel's name and dividers show greyed and
+  can't be edited here. A value driven by a link is blue.
 - **Edit several items at once**: select them, turn on **Options** >
   **Show Merged**, and change the row. Values that differ show
   **(mixed)**.

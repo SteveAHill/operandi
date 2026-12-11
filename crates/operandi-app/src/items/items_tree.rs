@@ -5,6 +5,7 @@
 //! other scenes' items under theirs. This file only builds rows and turns
 //! the list's events into the same commands as before.
 use crate::app_menu::{Action, Entry, action_line, line_action};
+pub(crate) use crate::icons::item_type_icon;
 use crate::tree_list::{
     self, Badge, Cell, ClickHow, Column, DropAt, Heading, NameStyle, RowIcon, Selected, TreeEvent,
     TreeHooks, TreeRow, TreeSpec,
@@ -1405,20 +1406,6 @@ fn listed_ops(item: &operandi_core::Item) -> Vec<(u64, String, bool)> {
         .filter(|(o, _)| o.kind.type_id() != operandi_core::skin::SKIN_OP)
         .map(|(o, l)| (o.id, l, o.enabled))
         .collect()
-}
-
-pub(crate) fn item_type_icon(item: &operandi_core::Item) -> icons::Icon {
-    if item.backdrop.is_some() {
-        icons::Icon::Polygon
-    } else if item.is_falloff() {
-        // MSF-03: falloff items are listed like any other item.
-        icons::Icon::Falloff
-    } else if operandi_core::muscle::is_muscle(item) {
-        // MU-01: a muscle is a mesh, but it reads as a muscle in the list.
-        icons::Icon::Muscle
-    } else {
-        icons::Icon::Cube
-    }
 }
 
 /// "After `id`" as a `MoveItems` position: before its next sibling under

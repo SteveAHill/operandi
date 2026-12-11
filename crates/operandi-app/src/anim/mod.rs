@@ -20,15 +20,21 @@ pub(crate) mod channel_value_editors_tests;
 pub(crate) mod channels_list_drag;
 #[cfg(test)]
 pub(crate) mod channels_list_drag_tests;
+pub(crate) mod channels_list_haul;
+pub(crate) mod channels_list_icons;
 pub(crate) mod channels_list_menu;
 #[cfg(test)]
 pub(crate) mod channels_list_menu_tests;
+pub(crate) mod channels_list_rows;
 pub(crate) mod channels_list_ui;
 #[cfg(test)]
 pub(crate) mod channels_list_ui_tests;
 pub(crate) mod channels_list_user;
 #[cfg(test)]
 pub(crate) mod channels_list_user_tests;
+#[cfg(test)]
+pub(crate) mod channels_list_v11_tests;
+pub(crate) mod channels_list_values;
 pub(crate) mod clip_picker;
 pub(crate) mod physics_cache_bar;
 pub(crate) mod playback_clock;

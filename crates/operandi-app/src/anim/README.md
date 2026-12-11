@@ -16,7 +16,10 @@ are in core's [`anim/`](../../../operandi-core/src/anim/README.md).
 - `channel_panel_ui.rs`, `channel_row.rs`: the channel panel and its
   value field.
 - `channels_list_ui.rs`: the Channels panel (spec CHL-xx), every channel
-  of the selected items on the shared tree list.
+  of the selected items on the shared tree list. Its row building is in
+  `channels_list_rows.rs`, flat value text in `channels_list_values.rs`,
+  the Haul column in `channels_list_haul.rs` and the painted (placeholder)
+  header icons and S marks in `channels_list_icons.rs`.
 - `channels_list_menu.rs`: the Channels panel's right-click menu (CHL-80..95);
   its user channel entries come from `channels_list_user.rs` (lane C:
   the add row, Create / Edit / Change Type dialogs, Delete Channel).
@@ -31,7 +34,7 @@ are in core's [`anim/`](../../../operandi-core/src/anim/README.md).
 
 ## Testing
 
-`anim_ui_tests.rs`, `channel_panel_tests.rs`, `channels_list_ui_tests.rs`, `channels_list_menu_tests.rs`,
+`anim_ui_tests.rs`, `channel_panel_tests.rs`, `channels_list_ui_tests.rs`, `channels_list_v11_tests.rs`, `channels_list_menu_tests.rs`,
 `channel_value_editors_tests.rs`,
 `animated_scene_frames_tests.rs` (scrubbing a heavy imported shot). Run
 `scripts/check-fast.sh anim_ui`.

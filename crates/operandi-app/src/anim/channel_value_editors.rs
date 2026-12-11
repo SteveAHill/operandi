@@ -1,19 +1,20 @@
 //! The Channels panel's Value cells (CHL-50..57, 97..99): each channel
 //! type shows and edits its value its own way.
 //!
-//! - Numbers (units, min/max clamp): the shared channel field with
-//!   drag-scrubbing off (CHL-51, 57, 58).
+//! - Numbers (units, min/max clamp): flat text that opens a field on a
+//!   selected row (v1.1 CHL-220, channels_list_values.rs).
 //! - Booleans read "True" / "False"; one click flips (CHL-52).
 //! - Choices (item enums, user Choice channels): the label and a drop
 //!   arrow; a click opens the list under the cell (CHL-53).
-//! - Strings: click to type, Enter commits, Esc cancels (CHL-55, UIC-51).
+//! - Strings: flat text, opened like numbers; empty reads "(empty)"
+//!   (CHL-55, 222, UIC-51).
 //! - Item links: the item's name or "(none)", a drop list with a filter
 //!   (CHL-56, UIC-42).
 //! - Dividers: a greyed "Divider", no value (CHL-99).
 //!
 //! A merged row sets every listed item (CHL-32) as one undo step
-//! ([`Operandi::channels_list_run`]). A locked channel (CHL-97) or a driven
-//! one (CHL-98) is greyed and refuses edits.
+//! ([`Operandi::channels_list_run`]). A locked channel (CHL-224) or a
+//! driven one (CHL-225, its value dark blue) refuses edits.
 use crate::anim::channel_row::{DRIVEN, set_line};
 use crate::unavailable::Gate;
 use crate::value_display::MIXED;
@@ -35,6 +36,8 @@ const ARROW_HEIGHT: f32 = 3.5;
 const ARROW_ROOM: f32 = 14.;
 /// Why a locked channel's value is greyed (CHL-97).
 const LOCKED: &str = "Locked";
+/// An empty string's placeholder (CHL-222).
+const EMPTY: &str = "(empty)";
 /// The label for "no item" in a link's drop list (CHL-56).
 const NONE: &str = "(none)";
 
@@ -108,11 +111,11 @@ pub(crate) fn refusal(scene: &operandi_core::Scene, key: &ChannelKey) -> Option<
     }
 }
 
-/// Whether the name and value of this row draw greyed: every channel of it
-/// refuses edits, or it is a divider (CHL-97..99).
+/// Whether this row's name draws greyed: every channel of it is locked
+/// (CHL-224: the value keeps its colour), or it is a divider (CHL-99).
 pub(crate) fn greyed(scene: &operandi_core::Scene, keys: &[ChannelKey]) -> bool {
     value_kind(scene, &keys[0]) == ValueKind::Divider
-        || keys.iter().all(|k| refusal(scene, k).is_some())
+        || keys.iter().all(|k| channel_locked(scene, k))
 }
 
 /// The item's name, or "(none)" (CHL-56).
@@ -206,6 +209,12 @@ pub(crate) fn edit_lines(
         .filter(|k| refusal(scene, k).is_none())
         .filter_map(|k| edit_line(scene, k, edit))
         .collect()
+}
+
+/// Selects a row's channels (a click on an unselected row's value).
+fn select_line(keys: &[ChannelKey]) -> String {
+    let all: Vec<String> = keys.iter().map(ChannelKey::text).collect();
+    format!("operandi.channel.select channels:{}", all.join(","))
 }
 
 /// Whether the keys of a merged row read differently (CHL-31).
@@ -307,9 +316,18 @@ fn dropdown_cell(
 
 impl Operandi {
     /// The Value cell of a Channels panel row (`keys`: one key, or one per
-    /// item of a merged row). The command lines for any edit made this
-    /// frame come back; run them with [`Self::channels_list_run`].
-    pub(crate) fn channel_value_cell(&mut self, ui: &mut Ui, keys: &[ChannelKey]) -> Vec<String> {
+    /// item of a merged row; `selected`: the row is selected). Flat text
+    /// (CHL-220): numbers and strings open a field on a click on a
+    /// selected row; booleans flip on a click; choices and item links drop
+    /// a list. The command lines for any edit made this frame come back;
+    /// run them with [`Self::channels_list_run`].
+    pub(crate) fn channel_value_cell(
+        &mut self,
+        ui: &mut Ui,
+        keys: &[ChannelKey],
+        selected: bool,
+    ) -> Vec<String> {
+        use crate::anim::channels_list_values::{DRIVEN_BLUE, Flat, number_text, parse_number};
         let scene = &self.editor.scene;
         let kind = value_kind(scene, &keys[0]);
         if kind == ValueKind::Divider {
@@ -318,44 +336,78 @@ impl Operandi {
         }
         let mixed = is_mixed(scene, keys, &kind);
         let blocked = keys.iter().all(|k| refusal(scene, k).is_some());
-        // Greyed with its reason (UIC-24) only when every key refuses.
-        let gate = if blocked {
+        // CHL-224: a locked value keeps its colour but can't be opened.
+        let why = if blocked {
             refusal(scene, &keys[0]).or(Some(LOCKED))
         } else {
             None
         };
-        let Some(shown) =
-            shown_text(scene, &keys[0]).or_else(|| (kind == ValueKind::Number).then(String::new))
-        else {
+        let driven = keys
+            .iter()
+            .all(|k| operandi_core::rig::driven_by(scene, k.item, &k.channel).is_some());
+        let colour = if driven {
+            DRIVEN_BLUE
+        } else if selected {
+            theme::orange()
+        } else {
+            ui.visuals().text_color()
+        };
+        let shown = if mixed {
+            MIXED.to_string()
+        } else if kind == ValueKind::Number {
+            number_text(scene, &keys[0]).unwrap_or_default()
+        } else if let Some(t) = shown_text(scene, &keys[0]) {
+            t
+        } else {
             ui.weak("—");
             return Vec::new();
         };
-        if mixed {
-            ui.weak("(mixed)");
-            if kind == ValueKind::Number {
-                return Vec::new();
-            }
-        }
         let id = Id::new(("channels-value", &keys[0]));
         let edit = match kind {
-            ValueKind::Number => {
-                let first = keys[0].clone();
-                let r = ui.gated_ui(gate, |ui| self.channel_field_edit(ui, &first, false));
-                r.inner.map(Edit::Number)
+            ValueKind::Number | ValueKind::Text => {
+                let shown = if kind == ValueKind::Text && shown.is_empty() {
+                    EMPTY.to_string()
+                } else {
+                    shown
+                };
+                let start = if shown == EMPTY || mixed { "" } else { &shown };
+                match self.flat_value(ui, id, start, colour, why, selected) {
+                    Flat::Select => return vec![select_line(keys)],
+                    Flat::Commit(text) if kind == ValueKind::Text => Some(Edit::Text(text)),
+                    Flat::Commit(text) => {
+                        parse_number(&self.editor.scene, &keys[0], &text).map(Edit::Number)
+                    }
+                    Flat::None => {
+                        if shown == EMPTY {
+                            // CHL-222: an empty string reads "(empty)", greyed.
+                            let r = ui.max_rect();
+                            ui.painter().with_clip_rect(r).text(
+                                r.left_center(),
+                                Align2::LEFT_CENTER,
+                                EMPTY,
+                                crate::typography::standard_font(),
+                                theme::weak_text(),
+                            );
+                        }
+                        None
+                    }
+                }
             }
             ValueKind::Bool => {
                 let on = shown == "True";
-                let label = if mixed { MIXED } else { &shown };
-                let r = ui.gated(gate, Label::new(label).sense(Sense::click()));
-                r.clicked()
-                    .then_some(Edit::Number(if on && !mixed { 0. } else { 1. }))
+                let r =
+                    ui.add(Label::new(RichText::new(&shown).color(colour)).sense(Sense::click()));
+                (r.clicked() && why.is_none()).then_some(Edit::Number(if on && !mixed {
+                    0.
+                } else {
+                    1.
+                }))
             }
             ValueKind::Choice(names) => {
                 let current = animation::read(&self.editor.scene, &keys[0])
                     .map(|v| v.round().max(0.) as usize);
-                let label = if mixed { MIXED } else { &shown };
-                let r = ui.gated_ui(gate, |ui| {
-                    dropdown_cell(ui, id, label, &names, current.filter(|_| !mixed))
+                let r = ui.gated_ui(why, |ui| {
+                    dropdown_cell(ui, id, &shown, &names, current.filter(|_| !mixed))
                 });
                 r.inner.map(Edit::Index)
             }
@@ -374,50 +426,16 @@ impl Operandi {
                     .and_then(|t| t.trim().parse::<u64>().ok())
                     .and_then(|id| others.iter().position(|(i, _)| *i == id))
                     .map_or(0, |p| p + 1);
-                let label = if mixed { MIXED } else { &shown };
-                let r = ui.gated_ui(gate, |ui| {
-                    dropdown_cell(ui, id, label, &options, (!mixed).then_some(current))
+                let r = ui.gated_ui(why, |ui| {
+                    dropdown_cell(ui, id, &shown, &options, (!mixed).then_some(current))
                 });
                 r.inner
                     .map(|p| Edit::Item(p.checked_sub(1).map(|i| others[i].0)))
             }
-            ValueKind::Text => self.text_value_cell(ui, id, &shown, mixed, gate),
             ValueKind::Divider => None,
         };
         edit.map(|e| edit_lines(&self.editor.scene, keys, &e))
             .unwrap_or_default()
-    }
-
-    /// A string value: click to type; Enter or leaving commits, Esc puts
-    /// the old text back (CHL-55, UIC-51).
-    fn text_value_cell(
-        &mut self,
-        ui: &mut Ui,
-        id: Id,
-        shown: &str,
-        mixed: bool,
-        gate: Option<&str>,
-    ) -> Option<Edit> {
-        let start = if mixed { "" } else { shown };
-        let mut text: String = ui.data_mut(|d| d.get_temp(id).unwrap_or_else(|| start.to_string()));
-        let r = ui.gated(
-            gate,
-            TextEdit::singleline(&mut text)
-                .hint_text(if mixed { MIXED } else { "" })
-                .desired_width(f32::INFINITY),
-        );
-        self.text_editors.insert(r.id);
-        crate::numeric_tab::register(ui, &r, Some(&text));
-        if r.changed() {
-            ui.data_mut(|d| d.insert_temp(id, text.clone()));
-        }
-        if r.lost_focus() {
-            ui.data_mut(|d| d.remove::<String>(id));
-            if crate::numeric_tab::accepted(&r) && (mixed || text != shown) {
-                return Some(Edit::Text(text));
-            }
-        }
-        None
     }
 
     /// Runs the panel's command lines. The lines one frame makes (a merged

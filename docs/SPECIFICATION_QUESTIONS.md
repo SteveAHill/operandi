@@ -11477,8 +11477,31 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   keys are not listed beside the entries).
 - CHL-17: header order Lock, Load, Animated Only, Transform Channels, Item
   Channels, then an Options menu (Group by Item / Flat List, Show Merged)
-  and the funnel last (UIC-132). Toggle labels are short words until the
-  icon studio has icons for them.
+  and the funnel last (UIC-132). Superseded by v1.1 below (icon buttons,
+  gear on the right).
+
+### Channels list panel v1.1 (spec delta CHL-130..226, 2026-12-11, provisional)
+
+- CHL-140..147: Operandi has no transform stack yet (#1074), so the Add
+  Position / Rotation / Scale rows are greyed and only show a status
+  message (Jason 2026-12-11: grey what isn't backed so the panel can merge
+  first). The Transform matrix and the item-type matrices are greyed
+  placeholders; inherit rows are not listed (no inherit flags yet).
+- CHL-180..185: the Haul column records button and direction for the
+  session only (not saved, not undoable); there is no Channel Haul tool
+  yet, and assigning says so in the status bar.
+- CHL-200: the options gear sits at the right end of the panel's header
+  (the tab bar has no gear slot).
+- CHL-160: "Edited" uses the constant dot's grey; ChannelStatus::Constant
+  stands in for "not at its default" (no defaults table).
+- CHL-190: the search row is the shared tree-list search (text/pattern,
+  match case, flat), kept as is for UIC-40.
+- CHL-213: Esc over the panel clears the item selection; it is handled in
+  the panel's draw, not the Input Map.
+- CHL-202, 203: Group by Package and Show All are greyed (no packages, no
+  hidden channels).
+- Header and row-mark icons are painted placeholders until the icon studio
+  renders the ICONS.md set.
 
 ### User channels in the Channels panel (lane C, CHL-25, 70..78, 93, 94; provisional)
 

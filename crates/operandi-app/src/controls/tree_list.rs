@@ -327,6 +327,9 @@ pub(crate) struct TreeRow<K> {
     /// An attribute row (UIC-36) or other fixed row: no connector of its
     /// own children, never a drop target between rows.
     pub fixed: bool,
+    /// A search keeps this row whatever is typed, as a match (the Channels
+    /// panel's add-transform rows, CHL-191).
+    pub search_keep: bool,
 }
 
 impl<K> TreeRow<K> {
@@ -355,6 +358,7 @@ impl<K> TreeRow<K> {
             double_click_renames: false,
             tip: None,
             fixed: false,
+            search_keep: false,
         }
     }
 
@@ -430,7 +434,7 @@ pub(crate) fn filter_rows<K: Clone>(rows: &[TreeRow<K>], search: &Search) -> Vec
     let mut ancestors: Vec<usize> = Vec::new();
     for (i, row) in rows.iter().enumerate() {
         ancestors.truncate(row.depth.min(ancestors.len()));
-        if !row.fixed && search.matches(&row.name) {
+        if row.search_keep || !row.fixed && search.matches(&row.name) {
             keep[i] = true;
             for &a in &ancestors {
                 keep[a] = true;
@@ -443,7 +447,7 @@ pub(crate) fn filter_rows<K: Clone>(rows: &[TreeRow<K>], search: &Search) -> Vec
         .filter(|(i, _)| keep[*i])
         .map(|(_, r)| {
             let mut r = r.clone();
-            if !search.matches(&r.name) {
+            if !r.search_keep && !search.matches(&r.name) {
                 r.style.dimmed = true;
             }
             r
@@ -691,6 +695,12 @@ pub(crate) trait TreeHooks<K> {
         false
     }
     fn empty_menu(&mut self, _ui: &mut Ui) {}
+    /// A menu on the column headers (the Channels panel's shown columns,
+    /// CHL-171), if any.
+    fn has_header_menu(&self) -> bool {
+        false
+    }
+    fn header_menu(&mut self, _ui: &mut Ui) {}
     /// Opt-in outward drag (UIC-154, CHL-103): a drag that starts on a
     /// row's name may carry something to another panel. The hook sets an
     /// egui DnD payload on `response` (`dnd_set_drag_payload`) and returns
@@ -726,6 +736,17 @@ pub(crate) struct TreeState<K> {
     pub dividers: Vec<f32>,
     /// The body's whole rect last frame (tests: lines run its height).
     pub body: Rect,
+    /// The Name column's header text instead of "Name" (the Channels
+    /// panel names its first item there, CHL-150).
+    pub name_heading: Option<String>,
+    /// Dragging a value column's header sideways moves it
+    /// ([`TreeState::moved_column`], CHL-173).
+    pub reorder_columns: bool,
+    /// The header being dragged sideways, by column index.
+    moving: Option<usize>,
+    /// Set when a header drag ends over another column (CHL-173): move
+    /// column `.0` to index `.1`. The panel takes it after drawing.
+    pub moved_column: Option<(usize, usize)>,
 }
 
 impl<K> Default for TreeState<K> {
@@ -746,6 +767,10 @@ impl<K> Default for TreeState<K> {
             tool_rects: HashMap::new(),
             dividers: Vec::new(),
             body: Rect::NOTHING,
+            name_heading: None,
+            reorder_columns: false,
+            moving: None,
+            moved_column: None,
         }
     }
 }
@@ -1106,7 +1131,7 @@ pub(crate) fn show<K: Copy + Eq + Hash + Debug + 'static>(
             let top = ui.cursor().top();
             let left = ui.cursor().left();
             let spans = column_spans(spec, &state.widths, left, outer.width());
-            header_row(ui, spec, state, &spans, top);
+            header_row(ui, spec, state, &spans, top, hooks);
             let body_height = (top + height - ui.cursor().top() - 12.).max(ROW);
             egui::ScrollArea::vertical()
                 .id_salt((spec.id, "v"))
@@ -1184,6 +1209,7 @@ fn header_row<K>(
     state: &mut TreeState<K>,
     spans: &[Rangef],
     top: f32,
+    hooks: &mut dyn TreeHooks<K>,
 ) {
     let right = spans.last().map_or(ui.max_rect().right(), |s| s.max);
     let left = spans.first().map_or(ui.max_rect().left(), |s| s.min);
@@ -1201,11 +1227,21 @@ fn header_row<K>(
     state.dividers.clear();
     for (i, (column, span)) in spec.columns.iter().zip(spans).enumerate() {
         let cell = Rect::from_x_y_ranges(*span, rect.y_range());
-        let response = ui.interact(
-            cell,
-            copy_id(ui.ctx(), (spec.id, "heading", i)),
-            Sense::hover(),
-        );
+        let movable = state.reorder_columns && column.kind == ColumnKind::Value;
+        let sense = if movable {
+            Sense::click_and_drag()
+        } else if hooks.has_header_menu() {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let response = ui.interact(cell, copy_id(ui.ctx(), (spec.id, "heading", i)), sense);
+        if hooks.has_header_menu() {
+            response.context_menu(|ui| hooks.header_menu(ui));
+        }
+        if movable {
+            column_move(ui, state, spans, i, &response);
+        }
         match column.heading {
             Heading::Eye => theme::list_eye(ui, cell.shrink(1.), true, false),
             Heading::Check => paint_check(ui, cell, true, false),
@@ -1221,6 +1257,10 @@ fn header_row<K>(
                 );
             }
             Heading::Word(w) => {
+                let w = match (&state.name_heading, column.kind) {
+                    (Some(text), ColumnKind::Name) => text.as_str(),
+                    _ => w,
+                };
                 ui.painter().with_clip_rect(cell).text(
                     cell.left_center() + vec2(3., 0.),
                     Align2::LEFT_CENTER,
@@ -1256,6 +1296,44 @@ fn header_row<K>(
             if handle.drag_stopped() {
                 state.resizing = None;
             }
+        }
+    }
+}
+
+/// CHL-173: a value column's header dragged sideways; on release over
+/// another value column it moves there.
+fn column_move<K>(
+    ui: &Ui,
+    state: &mut TreeState<K>,
+    spans: &[Rangef],
+    i: usize,
+    response: &Response,
+) {
+    if response.drag_started() {
+        state.moving = Some(i);
+    }
+    if state.moving != Some(i) {
+        return;
+    }
+    let Some(x) = ui.ctx().pointer_latest_pos().map(|p| p.x) else {
+        return;
+    };
+    let over = spans.iter().position(|s| s.contains(x));
+    if response.dragged() {
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        if let Some(to) = over.filter(|&to| to != i) {
+            let line = if to > i { spans[to].max } else { spans[to].min };
+            ui.painter().vline(
+                line,
+                ui.max_rect().y_range(),
+                Stroke::new(2_f32, theme::orange()),
+            );
+        }
+    }
+    if response.drag_stopped() {
+        state.moving = None;
+        if let Some(to) = over.filter(|&to| to != i) {
+            state.moved_column = Some((i, to));
         }
     }
 }

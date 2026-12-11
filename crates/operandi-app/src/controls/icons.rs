@@ -1472,6 +1472,22 @@ pub fn disclosure(ui: &Ui, rect: Rect, openness: f32) {
     );
 }
 
+/// The Items list's type icon for a non-locator item (also the Channels
+/// panel's item rows).
+pub(crate) fn item_type_icon(item: &operandi_core::Item) -> Icon {
+    if item.backdrop.is_some() {
+        Icon::Polygon
+    } else if item.is_falloff() {
+        // MSF-03: falloff items are listed like any other item.
+        Icon::Falloff
+    } else if operandi_core::muscle::is_muscle(item) {
+        // MU-01: a muscle is a mesh, but it reads as a muscle in the list.
+        Icon::Muscle
+    } else {
+        Icon::Cube
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

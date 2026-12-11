@@ -59,3 +59,26 @@ greyed and refuse edits.
 ## 8. User channels (lane C)
 Click **(add user channel)**: the dialog creates one. Its row menu edits,
 changes the type, deletes; built-in channels grey those entries.
+
+## 9. v1.1 parity pass (CHL-130..226)
+1. The header shows icon buttons (placeholders until the studio icons
+   land): padlock, Load Selected, Group Members, Animated Only, Transform,
+   Item Channels on the left; gear and funnel on the right. A toggled one
+   has an orange frame; the funnel turns orange while search is open.
+2. The Name heading reads the cube's name; select two items: "Cube, etc.".
+3. Greyed **Add Position / Rotation / Scale** rows sit under the item;
+   clicking one only shows a status message. Gear > **Show Add Transform
+   Entries** hides them.
+4. Values are flat text; click a selected row's value to type in it.
+5. Key a channel: the S mark is red; move the time: green. Hover the mark:
+   words.
+6. Link two channels (Channel Links): the driven value is blue; its **+**
+   lists "From ..."; the driver lists "To ...".
+7. Double-click **Position Y**: X, Y and Z select.
+8. Right-click a heading: untick **Source**: it goes; tick it back. Drag
+   **S** left of **Value**: they swap.
+9. Drag in a Haul cell with each mouse button, up/down and sideways: the
+   cell shows the button and arrow. Right-click: Clear This / Clear All.
+10. Pick a group in the Groups panel, turn on **Group Members**: its
+    members list.
+11. **Esc** over the panel clears the item selection.

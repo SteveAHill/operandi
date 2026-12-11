@@ -68,14 +68,32 @@ fn lists_the_selected_items_channels_transforms_first() {
     sorted.sort();
     sorted.dedup();
     assert_eq!(sorted.len(), names.len(), "no channel twice: {names:?}");
-    // The panel: the item's node, its Position, Rotation and Scale nodes
-    // (CHL-21), then one row per channel.
+    // The panel (CHL-140): the item's node, the three greyed add rows, the
+    // Position node with its Transform matrix, then its channels.
     let rows = &a.channels_list.rows;
     assert_eq!(rows[0], RowFor::Item(id));
-    assert_eq!(rows[1], RowFor::Transform(id, "pos"));
-    assert_eq!(rows[2], RowFor::Channel(vec![ChannelKey::new(id, "pos.X")]));
-    // ... and the "(add user channel)" row (CHL-25).
-    assert_eq!(rows.len(), names.len() + 5);
+    assert_eq!(rows[1], RowFor::AddTransform(id, "pos"));
+    assert_eq!(rows[3], RowFor::AddTransform(id, "scl"));
+    assert_eq!(rows[4], RowFor::Transform(id, "pos"));
+    assert!(matches!(
+        rows[5],
+        RowFor::Computed {
+            label: "Transform",
+            ..
+        }
+    ));
+    assert_eq!(rows[6], RowFor::Channel(vec![ChannelKey::new(id, "pos.X")]));
+    // Every listed channel has its row (CHL-140); the type group closes
+    // with "(add user channel)" (CHL-144).
+    for n in &names {
+        assert!(
+            rows.contains(&RowFor::Channel(vec![ChannelKey::new(id, n)])),
+            "{n}"
+        );
+    }
+    assert!(rows.contains(&RowFor::TypeGroup(id)));
+    assert_eq!(rows.last(), Some(&RowFor::AddUser(id)));
+    assert!(!rows[..4].iter().any(|r| matches!(r, RowFor::AddUser(_))));
     assert_eq!(
         crate::anim::channels_list_ui::display_name(&a.editor.scene, &ChannelKey::new(id, "rot.Y")),
         "Rotation Y"
@@ -132,10 +150,13 @@ fn clicking_names_selects_channels_with_no_undo_step() {
     }) {
         a.execute(&l);
     }
-    assert_eq!(
-        a.editor.anim.selected_channels.len(),
-        a.channels_list.rows.len() - 5
-    );
+    let channel_rows = a
+        .channels_list
+        .rows
+        .iter()
+        .filter(|r| matches!(r, RowFor::Channel(_)))
+        .count();
+    assert_eq!(a.editor.anim.selected_channels.len(), channel_rows);
 }
 
 #[test]
@@ -238,7 +259,8 @@ fn a_value_set_from_its_row_is_one_undo_step() {
 
 #[test]
 fn columns_follow_the_reference_order() {
-    // Jason 2026-12-11: Name, Value, S, Source (CHL-40) in this panel.
+    // Jason 2026-12-11: the reference's order, Name, Value, S, Source,
+    // Haul (CHL-40, CHL-170) in this panel.
     let spec = crate::anim::channels_list_ui::spec();
     spec.check_shape().unwrap();
     let words: Vec<String> = spec
@@ -252,7 +274,8 @@ fn columns_follow_the_reference_order() {
             "Word(\"Name\")",
             "Word(\"Value\")",
             "Word(\"S\")",
-            "Word(\"Source\")"
+            "Word(\"Source\")",
+            "Word(\"Haul\")"
         ]
     );
 }
