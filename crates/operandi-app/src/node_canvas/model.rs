@@ -61,6 +61,9 @@ pub(crate) enum PortDrag {
     /// Refuse with this message (NE-05: mixing wires are locked); the
     /// drag pans instead.
     Refuse(String),
+    /// Pan, with no message (the board's unwired inputs, D3 in the step 3
+    /// plan).
+    Pan,
 }
 
 /// A port row on a box.
@@ -73,8 +76,14 @@ pub(crate) struct Port {
     pub y: f32,
     /// The text beside it; `None` shows none.
     pub label: Option<String>,
+    /// The label's colour; `None` uses the style's, then the box's text.
+    pub label_colour: Option<Color32>,
     pub colour: Color32,
     pub drag: PortDrag,
+    /// A wire let go here counts as let go on empty space: it isn't
+    /// refused, and a lifted wire is disconnected (the board's outputs and
+    /// target-less inputs, D2).
+    pub drops_ignored: bool,
 }
 
 /// How a box is painted.

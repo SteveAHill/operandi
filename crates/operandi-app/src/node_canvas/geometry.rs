@@ -1,7 +1,7 @@
 //! Where a frame's boxes, ports, wires and stubs land on screen, and what
 //! is under a point. Pure: no egui context, so all of it is unit-tested.
-use super::model::{BoxId, CanvasBox, CanvasModel, PortRef, Side, Wire};
-use super::style::{CanvasStyle, StubStyle};
+use super::model::{BoxId, CanvasBox, CanvasModel, Port, PortRef, Side, Wire};
+use super::style::{CanvasStyle, PortPick, StubStyle};
 use super::view::Transform;
 use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
 
@@ -221,12 +221,45 @@ impl<'a> ScreenGeometry<'a> {
             .map(|(b, _)| b.id.clone())
     }
 
-    /// The nearest port of a shown box within its side's hit radius; the
-    /// later one on a tie.
+    /// The port of a shown box under `p`, within its side's hit radius:
+    /// with `PortPick::Nearest` the nearest (the later one on a tie), with
+    /// `PortPick::OutputsFirst` the first output, else the first input.
     pub(crate) fn port_at(&self, p: Pos2) -> Option<PortRef> {
-        let mut best: Option<(f32, PortRef)> = None;
-        for b in self.model.boxes.iter().filter(|b| !b.hidden) {
-            for port in &b.ports {
+        self.pick_port(p, |_| true)
+    }
+
+    /// The port a wire let go at `p` lands on: `port_at` among the ports
+    /// that don't ignore drops (D2), so an output beside an input doesn't
+    /// hide it.
+    pub(crate) fn drop_port_at(&self, p: Pos2) -> Option<PortRef> {
+        self.pick_port(p, |port| !port.drops_ignored)
+    }
+
+    fn pick_port(&self, p: Pos2, keep: impl Fn(&Port) -> bool) -> Option<PortRef> {
+        let near = || self.ports_near(p).filter(|(_, _, port)| keep(port));
+        match self.style.port_pick {
+            PortPick::Nearest => near()
+                .map(|(d, r, _)| (d, r))
+                .fold(None, |best: Option<(f32, PortRef)>, (d, r)| match best {
+                    Some((bd, _)) if d > bd => best,
+                    _ => Some((d, r)),
+                })
+                .map(|(_, r)| r),
+            PortPick::OutputsFirst => {
+                let first = |side| near().find(|(_, r, _)| r.side == side);
+                first(Side::Output)
+                    .or_else(|| first(Side::Input))
+                    .map(|(_, r, _)| r)
+            }
+        }
+    }
+
+    /// Every port of a shown box within its side's hit radius of `p`,
+    /// with its distance, in box and port order.
+    fn ports_near(&self, p: Pos2) -> impl Iterator<Item = (f32, PortRef, &'a Port)> + '_ {
+        let boxes = self.model.boxes.iter().filter(|b| !b.hidden);
+        boxes.flat_map(move |b| {
+            b.ports.iter().filter_map(move |port| {
                 let r = PortRef {
                     node: b.id.clone(),
                     port: port.name.clone(),
@@ -237,16 +270,10 @@ impl<'a> ScreenGeometry<'a> {
                     Side::Output => self.style.output_hit,
                 }
                 .at(self.zoom);
-                let Some(at) = self.port_pos(&r) else {
-                    continue;
-                };
-                let d = at.distance(p);
-                if d < radius && best.as_ref().is_none_or(|(bd, _)| d <= *bd) {
-                    best = Some((d, r));
-                }
-            }
-        }
-        best.map(|(_, r)| r)
+                let d = self.port_pos(&r)?.distance(p);
+                (d < radius).then_some((d, r, port))
+            })
+        })
     }
 
     /// A ring belongs to the port that won the hit. A tail has its own target.

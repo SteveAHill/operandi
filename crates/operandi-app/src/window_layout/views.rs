@@ -516,6 +516,82 @@ fn side_column_tiles(tree: &egui_tiles::Tree<Pane>, side: &str) -> Vec<egui_tile
     tiles
 }
 
+/// Whether `tile` holds a side column's own panel.
+fn holds_side_pane(tree: &egui_tiles::Tree<Pane>, tile: egui_tiles::TileId) -> bool {
+    holds(tree, tile, &LEFT_COLUMN) || holds(tree, tile, &RIGHT_COLUMN)
+}
+
+/// Where the bottom panel row starts in a stacked split's `children`
+/// (#1063): the run after the last child holding a view, when none of it
+/// holds a side column's own panels. Built from the same tiles as the
+/// side columns, so it takes tabs, resizes and collapses the same way
+/// (spec BP-01, BP-02, BP-04).
+fn bottom_run(
+    tree: &egui_tiles::Tree<Pane>,
+    children: &[egui_tiles::TileId],
+) -> Option<std::ops::Range<usize>> {
+    let start = children.iter().rposition(|&c| holds_view(tree, c))? + 1;
+    let run = start..children.len();
+    (!run.is_empty()
+        && !children[run.clone()]
+            .iter()
+            .any(|&c| holds_side_pane(tree, c)))
+    .then_some(run)
+}
+
+/// The tiles of the bottom panel row: every stacked split's run of
+/// children below its views (`bottom_run`).
+pub(crate) fn bottom_row_tiles(tree: &egui_tiles::Tree<Pane>) -> Vec<egui_tiles::TileId> {
+    let mut tiles = Vec::new();
+    for (_, tile) in tree.tiles.iter() {
+        let egui_tiles::Tile::Container(egui_tiles::Container::Linear(linear)) = tile else {
+            continue;
+        };
+        if linear.dir != egui_tiles::LinearDir::Vertical {
+            continue;
+        }
+        if let Some(run) = bottom_run(tree, &linear.children) {
+            tiles.extend_from_slice(&linear.children[run]);
+        }
+    }
+    tiles
+}
+
+/// Whether `at` is on the divider between the views and the bottom panel
+/// row: the gap above the row's first visible tile.
+fn bottom_row_divider_at(tree: &egui_tiles::Tree<Pane>, at: Pos2) -> bool {
+    tree.tiles.iter().any(|(_, tile)| {
+        let egui_tiles::Tile::Container(egui_tiles::Container::Linear(linear)) = tile else {
+            return false;
+        };
+        if linear.dir != egui_tiles::LinearDir::Vertical {
+            return false;
+        }
+        let visible: Vec<_> = linear
+            .children
+            .iter()
+            .copied()
+            .filter(|&c| tree.tiles.is_visible(c))
+            .collect();
+        let Some(run) = bottom_run(tree, &visible) else {
+            return false;
+        };
+        let (Some(a), Some(b)) = (
+            run.start
+                .checked_sub(1)
+                .and_then(|i| tree.tiles.rect(visible[i])),
+            tree.tiles.rect(visible[run.start]),
+        ) else {
+            return false;
+        };
+        Rect::from_min_max(
+            pos2(a.left().max(b.left()), a.bottom() - 3.),
+            pos2(a.right().min(b.right()), b.top() + 3.),
+        )
+        .contains(at)
+    })
+}
+
 /// The side column ("left" or "right") whose divider with the rest of the
 /// window is at `at`: the gap where a side-by-side split's side column
 /// (`column_run`) meets its neighbour holding the views.
@@ -523,6 +599,10 @@ pub(crate) fn side_column_divider_at(
     tree: &egui_tiles::Tree<Pane>,
     at: Pos2,
 ) -> Option<&'static str> {
+    // The bottom row's divider collapses it the same way (#1063, BP-04).
+    if bottom_row_divider_at(tree, at) {
+        return Some("bottom");
+    }
     for (_, tile) in tree.tiles.iter() {
         let egui_tiles::Tile::Container(egui_tiles::Container::Linear(linear)) = tile else {
             continue;
@@ -915,14 +995,14 @@ impl Operandi {
         }
     }
 
-    fn draw_dock_tree(
-        &mut self,
-        ui: &mut Ui,
-        tree: &mut egui_tiles::Tree<Pane>,
-        requests: &mut Requests,
-        count: usize,
+    /// The tiles of the dock tree to hide this frame: collapsed side
+    /// columns, floating side panels, views other than a maximised one,
+    /// a maximised panel's siblings, and splits or tab groups left empty.
+    fn dock_hidden_tiles(
+        &self,
+        tree: &egui_tiles::Tree<Pane>,
         maximized: Option<u32>,
-    ) {
+    ) -> Vec<egui_tiles::TileId> {
         let left = self.layouts.left_collapsed;
         let toolbox = left || self.is_floating(floating::Panel::Toolbox);
         let right = self.layouts.right_collapsed;
@@ -943,9 +1023,6 @@ impl Operandi {
                                 if l.dir == egui_tiles::LinearDir::Horizontal
                         )
                 });
-        let collapsed_bar = self.toolbar_mode() == crate::toolbar_mode::ToolbarMode::Collapsed
-            && !self.is_floating(floating::Panel::Toolbox)
-            && tree.tiles.find_pane(&Pane::Toolbox).is_some();
         let mut hidden: Vec<_> = tree
             .tiles
             .iter()
@@ -986,6 +1063,14 @@ impl Operandi {
                 }
             }
         }
+        // The bottom panel row collapses whole too (#1063).
+        if self.layouts.bottom_collapsed {
+            for id in bottom_row_tiles(tree) {
+                if tree.tiles.is_visible(id) && !hidden.contains(&id) {
+                    hidden.push(id);
+                }
+            }
+        }
         // MN-08: a maximised panel's group shows only it.
         if let Some(pane) = self.panel_maximized {
             let more: Vec<_> = crate::panel_maximize::siblings(tree, pane)
@@ -1018,6 +1103,23 @@ impl Operandi {
             }
             hidden.extend(more);
         }
+        hidden
+    }
+
+    fn draw_dock_tree(
+        &mut self,
+        ui: &mut Ui,
+        tree: &mut egui_tiles::Tree<Pane>,
+        requests: &mut Requests,
+        count: usize,
+        maximized: Option<u32>,
+    ) {
+        let left = self.layouts.left_collapsed;
+        let right = self.layouts.right_collapsed;
+        let collapsed_bar = self.toolbar_mode() == crate::toolbar_mode::ToolbarMode::Collapsed
+            && !self.is_floating(floating::Panel::Toolbox)
+            && tree.tiles.find_pane(&Pane::Toolbox).is_some();
+        let hidden = self.dock_hidden_tiles(tree, maximized);
         for &id in &hidden {
             tree.tiles.set_visible(id, false);
         }
@@ -1083,7 +1185,7 @@ impl Operandi {
         if ui.input(|i| i.pointer.primary_pressed()) {
             self.layouts.shares_at_press = Some(shares_before.clone());
         }
-        let collapsed_before = left || right;
+        let collapsed_before = left || right || self.layouts.bottom_collapsed;
         let (hid, laid) = self.lay_bar_for_frame(ui, tree, collapsed_bar);
         self.draw_tree(ui, tree, requests, count, None, true);
         for id in hid {

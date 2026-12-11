@@ -5,7 +5,7 @@ use super::events::{CancelReason, CanvasEvent, MoveEnd, WireDrop};
 use super::geometry::ScreenGeometry;
 use super::model::{BoxId, CanvasModel, Interaction, PortDrag, PortRef};
 use super::nav::{CanvasNav, NavKind};
-use super::style::{CanvasStyle, FitMargin, FitStyle};
+use super::style::{CanvasStyle, DragHit, FitMargin, FitStyle};
 use super::view::CanvasView;
 use eframe::egui::{Modifiers, PointerButton, Pos2, Rect, Vec2, pos2};
 
@@ -39,6 +39,8 @@ pub(crate) struct PointerFrame {
     pub hovered: bool,
     /// The canvas has keyboard focus.
     pub focused: bool,
+    /// The pointer is over a floating window or menu.
+    pub over_area: bool,
     pub delete: bool,
     pub backspace: bool,
     pub escape: bool,
@@ -61,6 +63,7 @@ impl Default for PointerFrame {
             pinch: 1.,
             hovered: false,
             focused: false,
+            over_area: false,
             delete: false,
             backspace: false,
             escape: false,
@@ -192,8 +195,11 @@ impl CanvasState {
         if !cx.style.wheel_zoom_after_drag {
             wheel_zoom(view, cx, f);
         }
-        if let (Some(button), Some(origin), true) = (f.drag_started, f.press_origin, self.is_idle())
-        {
+        let origin = match cx.style.drag_hit {
+            DragHit::Press => f.press_origin,
+            DragHit::Started => f.pos,
+        };
+        if let (Some(button), Some(origin), true) = (f.drag_started, origin, self.is_idle()) {
             events.extend(self.start(view, cx, f, button, origin));
         }
         if f.dragging || f.drag_stopped {
@@ -236,9 +242,9 @@ impl CanvasState {
     }
 
     /// Picks what a new drag does (rules in order): the level's
-    /// navigation; middle or secondary pans; in Edit, a primary drag on a
-    /// port follows the port's rule and one on a movable box moves it;
-    /// anything else pans.
+    /// navigation; middle or secondary pans (unless the style's
+    /// `edit_any_button`); in Edit, a drag on a port follows the port's
+    /// rule and one on a movable box moves it; anything else pans.
     fn start(
         &mut self,
         view: &CanvasView,
@@ -257,7 +263,8 @@ impl CanvasState {
             };
             return vec![];
         }
-        if button != PointerButton::Primary || cx.model.interaction == Interaction::ReadOnly {
+        let editing_button = button == PointerButton::Primary || cx.style.edit_any_button;
+        if !editing_button || cx.model.interaction == Interaction::ReadOnly {
             self.gesture = pan;
             return vec![];
         }
@@ -286,6 +293,10 @@ impl CanvasState {
                 PortDrag::Refuse(message) => {
                     self.gesture = pan;
                     return vec![CanvasEvent::Refused(message)];
+                }
+                PortDrag::Pan => {
+                    self.gesture = pan;
+                    return vec![];
                 }
             }
         }
@@ -370,7 +381,7 @@ impl CanvasState {
             }],
             Gesture::DrawWire { from, lifted, at } => {
                 let t = view.transform(cx.panel, cx.style.anchor);
-                let target = ScreenGeometry::new(cx.model, cx.style, &t).port_at(at);
+                let target = ScreenGeometry::new(cx.model, cx.style, &t).drop_port_at(at);
                 let drop = wire_drop(cx, &from, lifted.as_ref(), target);
                 vec![CanvasEvent::WireDropped { from, lifted, drop }]
             }
@@ -412,7 +423,7 @@ fn clicks(view: &CanvasView, cx: &StepInput, f: &PointerFrame) -> Vec<CanvasEven
             });
         }
     }
-    if edit && cx.style.keys.applies(f.hovered, f.focused) {
+    if edit && cx.style.keys.applies(f.hovered, f.focused, f.over_area) {
         if f.delete {
             events.push(CanvasEvent::DeleteKey { backspace: false });
         }
@@ -437,7 +448,8 @@ fn box_zoom(view: &mut CanvasView, cx: &StepInput, r: Rect) {
     view.fit(cx.panel, cx.style.anchor, page, fit);
 }
 
-/// What letting go of a wire over `target` means.
+/// What letting go of a wire over `target` (never a port that ignores
+/// drops, D2: `drop_port_at`) means.
 fn wire_drop(
     cx: &StepInput,
     from: &PortRef,
