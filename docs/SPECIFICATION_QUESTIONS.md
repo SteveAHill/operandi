@@ -11453,3 +11453,10 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   Channels, then an Options menu (Group by Item / Flat List, Show Merged)
   and the funnel last (UIC-132). Toggle labels are short words until the
   icon studio has icons for them.
+- CHL-103 (drag, provisional): only channel rows carry a drag; an item or
+  Position/Rotation/Scale node row does not (dragging a node to bring all
+  its channels is unbuilt). A drag from an unselected row brings only that
+  row and leaves the selection as it was; a selected row brings the whole
+  selection. A faded name follows the pointer. CHL-101: the Groups list
+  already took channel drags for pass groups (RP-Q12); item-group and
+  channel-set rows take none yet.
