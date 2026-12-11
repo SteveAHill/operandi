@@ -22,6 +22,10 @@ watching.
 -   `gpu/screen_reflections.rs` captures the opaque color and depth for
   optional screen-space reflections. The material shader uses these
   samples for visible hits, and the snapshot yields to mesh residency.
+- `gpu/view_colour.rs` and `gpu/view_colour.wgsl`: each Advanced view's
+  Color Space (sRGB, Linear, OCIO). OCIO's display transform is baked once
+  with the `ocio` crate into a table in the scene group; it is optional
+  shading, so it yields to mesh residency like the snapshot above.
 - `subd_gpu.rs`: subdivision drawn as patches
   ([SUBD_GPU_DESIGN.md](../../../../docs/SUBD_GPU_DESIGN.md)).
 - `material_gpu.rs`: image layers per pixel, from the shader tree's WGSL.
