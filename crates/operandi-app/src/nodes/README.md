@@ -9,6 +9,8 @@ animation graph editor (curves over time).
 - `node_edit_ui.rs`: editing a node view.
 - `node_material_ui.rs`: Node Materials and the Node View as a docked
   panel.
+- `node_graph_canvas.rs`: the read-only Node Material graph on the
+  shared node canvas (`node_canvas/`), with its own style preset.
 - `node_view_open.rs`: Window > Node View (Cmd+Shift+N).
 - `materialx_ui.rs`: File > Import/Export MaterialX.
 - `graph_editor.rs`: the graph editor (GE-01..93). It lives here because
@@ -16,7 +18,10 @@ animation graph editor (curves over time).
 
 ## Testing
 
-`node_edit_ui_tests.rs`, `node_material_ui_tests.rs`,
+`node_edit_ui_tests.rs`, `node_graph_canvas_tests.rs` (the graph's
+look is a recorded shape list, `node_graph_canvas_shapes.txt`; rerun with
+`OPERANDI_RECORD_GRAPH_SHAPES=1` only when the look is meant to change),
+`node_material_ui_tests.rs`,
 `node_view_*_tests.rs`, `materialx_ui_tests.rs`,
 `shader_layer_menu_tests.rs`.
 

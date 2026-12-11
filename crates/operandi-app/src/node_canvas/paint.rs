@@ -3,7 +3,7 @@
 //! (each box, port and wire) and from `PaintStyle` (the canvas's own).
 use super::geometry::ScreenGeometry;
 use super::model::{BoxId, CanvasBox, PortRef, Side};
-use super::style::{CanvasStyle, PaintStyle, StubStyle};
+use super::style::{CanvasStyle, HeaderCorners, PaintStyle, StubStyle};
 use eframe::egui::epaint::{CornerRadius, CubicBezierShape};
 use eframe::egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
 
@@ -102,12 +102,15 @@ fn paint_box(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canvas
     painter.rect_filled(r, corner, b.look.fill);
     let header = Rect::from_min_size(r.min, vec2(r.width(), b.header_h * zoom));
     if let Some(band) = b.look.header {
-        let top = CornerRadius {
-            sw: 0,
-            se: 0,
-            ..corner
+        let round = match p.header_corners {
+            HeaderCorners::Top => CornerRadius {
+                sw: 0,
+                se: 0,
+                ..corner
+            },
+            HeaderCorners::All => corner,
         };
-        painter.rect_filled(header, top, band);
+        painter.rect_filled(header, round, band);
     }
     let outline = if b.selected {
         Stroke::new(OUTLINE + SELECTED_EXTRA, p.accent)
@@ -115,8 +118,7 @@ fn paint_box(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canvas
         Stroke::new(OUTLINE, b.look.outline)
     };
     painter.rect_stroke(r, corner, outline, StrokeKind::Inside);
-    let size = p.text_size * zoom;
-    if size >= p.text_min {
+    if let Some(size) = p.title.at(zoom) {
         let at = pos2(r.left() + TEXT_PAD * zoom, header.center().y);
         painter.text(
             at,
@@ -159,8 +161,8 @@ fn paint_lock(painter: &Painter, at: Pos2, colour: Color32) {
 fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &CanvasBox) {
     let zoom = geo.transform().zoom;
     let radius = (p.port_radius * zoom).max(p.port_min);
-    let size = p.text_size * zoom;
-    let labels = zoom >= p.label_min_zoom && size >= p.text_min;
+    let label_size = p.label.at(zoom).filter(|_| zoom >= p.label_min_zoom);
+    let label_colour = p.label_colour.unwrap_or(b.look.text);
     for port in &b.ports {
         let r = PortRef {
             node: b.id.clone(),
@@ -171,7 +173,7 @@ fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canv
             continue;
         };
         painter.circle_filled(at, radius, port.colour);
-        let Some(label) = port.label.as_ref().filter(|_| labels) else {
+        let (Some(label), Some(size)) = (port.label.as_ref(), label_size) else {
             continue;
         };
         let (offset, align) = match port.side {
@@ -183,7 +185,7 @@ fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canv
             align,
             label,
             FontId::proportional(size),
-            b.look.text,
+            label_colour,
         );
     }
 }
