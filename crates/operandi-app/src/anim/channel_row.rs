@@ -31,7 +31,7 @@ pub(crate) struct Kind {
 }
 
 /// Why a driven channel's field is greyed (CP-54).
-const DRIVEN: &str = "Driven by a link, constraint or modifier";
+pub(crate) const DRIVEN: &str = "Driven by a link, constraint or modifier";
 
 const DEG: f64 = 180.0 / std::f64::consts::PI;
 
@@ -132,10 +132,25 @@ impl Operandi {
         lines: &mut Vec<String>,
         scrub: bool,
     ) {
+        if let Some(new) = self.channel_field_edit(ui, key, scrub) {
+            lines.push(set_line(&self.editor.scene, key, new));
+        }
+    }
+
+    /// [`Self::channel_field_with`], answering the stored value that was
+    /// committed this frame (clamped to the channel's range, CHL-57)
+    /// instead of running it: the Channels panel sets it on every item of
+    /// a merged row (CHL-32).
+    pub(crate) fn channel_field_edit(
+        &mut self,
+        ui: &mut Ui,
+        key: &ChannelKey,
+        scrub: bool,
+    ) -> Option<f64> {
         let scene = &self.editor.scene;
         let Some(value) = animation::read(scene, key) else {
             ui.weak("—");
-            return;
+            return None;
         };
         let k = kind(scene, key);
         let driven = operandi_core::rig::driven_by(scene, key.item, &key.channel).is_some();
@@ -145,10 +160,7 @@ impl Operandi {
                 crate::unavailable::unless(!driven, DRIVEN),
                 egui::Checkbox::without_text(&mut on),
             );
-            if r.changed() {
-                lines.push(set_line(scene, key, if on { 1. } else { 0. }));
-            }
-            return;
+            return r.changed().then_some(if on { 1. } else { 0. });
         }
         let id = egui::Id::new(("channel-field", key));
         let before = id.with("before");
@@ -223,14 +235,21 @@ impl Operandi {
                 .data_mut(|d| d.remove_temp::<f64>(before))
                 .unwrap_or(value);
             let _ = animation::write(&mut self.editor.scene, key, old);
-            let new = if k.whole {
+            let mut new = if k.whole {
                 (shown / k.scale).round()
             } else {
                 shown / k.scale
             };
+            if let Some(lo) = k.min {
+                new = new.max(lo);
+            }
+            if let Some(hi) = k.max {
+                new = new.min(hi);
+            }
             if (new - old).abs() > 1e-12 {
-                lines.push(set_line(&self.editor.scene, key, new));
+                return Some(new);
             }
         }
+        None
     }
 }

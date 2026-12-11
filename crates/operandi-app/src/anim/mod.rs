@@ -14,6 +14,9 @@ pub(crate) mod channel_links_ui;
 pub(crate) mod channel_panel_tests;
 pub(crate) mod channel_panel_ui;
 pub(crate) mod channel_row;
+pub(crate) mod channel_value_editors;
+#[cfg(test)]
+pub(crate) mod channel_value_editors_tests;
 pub(crate) mod channels_list_ui;
 #[cfg(test)]
 pub(crate) mod channels_list_ui_tests;

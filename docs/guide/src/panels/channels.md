@@ -32,7 +32,12 @@ it as a floating palette from **Layout** > **Palettes**.
 - **Key a channel**: click its light in the **S** column. Clicking a red
   light again leaves the key where it is.
 - **Change a value**: click the value and type. **Enter** keeps it, **Esc**
-  cancels. One **Undo** takes it back.
+  cancels. On/off channels read **True** or **False** and flip with one
+  click. Choices and item links show a small arrow; click to open the list
+  (long lists have a filter). Text channels take typed text. Numbers stay
+  inside the channel's minimum and maximum. One **Undo** takes it back.
+- **Greyed rows**: a channel that is locked or driven by a link, and
+  dividers, show greyed and can't be edited here.
 - **Edit several items at once**: select them, turn on **Options** >
   **Show Merged**, and change the row. Values that differ show
   **(mixed)**.
