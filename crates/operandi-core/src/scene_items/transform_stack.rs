@@ -48,6 +48,15 @@ impl StackKind {
         }
     }
 
+    /// The channel group this kind keys under (`pos`, `rot`, `scl`).
+    pub fn channel_group(self) -> &'static str {
+        match self {
+            StackKind::Position => "pos",
+            StackKind::Rotation => "rot",
+            StackKind::Scale => "scl",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             StackKind::Position => "Position",
@@ -70,6 +79,17 @@ pub struct StackEntry {
     /// the caller (ITS-01).
     pub name: String,
     pub value: DVec3,
+}
+
+impl StackEntry {
+    /// The entry's channel names, `xfrm<id>.pos.X` and so on: keyed by the
+    /// entry's stable id, never its row (ITS-50).
+    pub fn channel_names(&self) -> Vec<String> {
+        ["X", "Y", "Z"]
+            .iter()
+            .map(|a| format!("xfrm{}.{}.{a}", self.id, self.kind.channel_group()))
+            .collect()
+    }
 }
 
 /// One row of the stack, top to bottom.
@@ -160,6 +180,34 @@ impl TransformStack {
             StackSlot::Extra(entry) => Some(entry),
             StackSlot::Primary(_) => None,
         }
+    }
+
+    /// The added entry with stable id `id` (channels key by id, so
+    /// reordering rows keeps keys; ITS-50).
+    pub fn entry_by_id(&self, id: u32) -> Option<&StackEntry> {
+        self.slots.iter().find_map(|s| match s {
+            StackSlot::Extra(e) if e.id == id => Some(e),
+            _ => None,
+        })
+    }
+
+    /// Every added entry's channel names, in stack order.
+    pub fn extra_channel_names(&self) -> Vec<String> {
+        self.slots
+            .iter()
+            .filter_map(|s| match s {
+                StackSlot::Extra(e) => Some(e.channel_names()),
+                StackSlot::Primary(_) => None,
+            })
+            .flatten()
+            .collect()
+    }
+
+    pub fn entry_by_id_mut(&mut self, id: u32) -> Option<&mut StackEntry> {
+        self.slots.iter_mut().find_map(|s| match s {
+            StackSlot::Extra(e) if e.id == id => Some(e),
+            _ => None,
+        })
     }
 
     pub fn extra_mut(&mut self, index: usize) -> Option<&mut StackEntry> {

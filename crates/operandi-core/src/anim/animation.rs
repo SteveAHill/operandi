@@ -79,7 +79,7 @@ impl ChannelKey {
     }
     /// The transform group (`pos`, `rot`, `scl`) and axis, for those.
     pub fn transform_part(&self) -> Option<(&str, usize)> {
-        transform_part(&self.channel)
+        transform_part(&self.channel).or_else(|| stack_part(&self.channel).map(|(_, g, a)| (g, a)))
     }
 }
 
@@ -100,6 +100,22 @@ pub(crate) fn transform_part(name: &str) -> Option<(&str, usize)> {
         _ => return None,
     };
     Some((group, axis))
+}
+
+/// An added transform entry's channel, `xfrm<id>.pos.X`: the entry's
+/// stable id, group and axis (transform_stack.rs; ITS-50).
+pub(crate) fn stack_part(name: &str) -> Option<(u32, &str, usize)> {
+    let (id, tail) = name.strip_prefix("xfrm")?.split_once('.')?;
+    let (group, axis) = transform_part(tail)?;
+    Some((id.parse().ok()?, group, axis))
+}
+
+/// The value slot of stack channel `name` on item `id`, when the entry is
+/// still there and is of that channel's kind.
+fn stack_value<'a>(scene: &'a Scene, id: u64, name: &str) -> Option<(&'a glam::DVec3, usize)> {
+    let (eid, group, axis) = stack_part(name)?;
+    let entry = scene.item(id)?.transform_stack.as_ref()?.entry_by_id(eid)?;
+    (entry.kind.channel_group() == group).then_some((&entry.value, axis))
 }
 
 /// A channel's keys and its rest (setup) value.
@@ -559,7 +575,7 @@ pub fn keyable(scene: &Scene, id: u64, name: &str) -> bool {
     if let Some(v) = crate::rig::read(scene, id, name) {
         return v.is_some();
     }
-    if transform_part(name).is_some() {
+    if transform_part(name).is_some() || stack_part(name).is_some() {
         return read(scene, &ChannelKey::new(id, name)).is_some();
     }
     let (base, part) = split_component(name);
@@ -724,6 +740,10 @@ pub fn keyable_channels(scene: &Scene, id: u64) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     if item.environment.is_none() {
         out.extend(TRANSFORM_CHANNELS.iter().map(|s| s.to_string()));
+        // Added transform entries, in stack order (ITS-50).
+        if let Some(stack) = &item.transform_stack {
+            out.extend(stack.extra_channel_names());
+        }
     }
     for c in channels::TABLES.iter().flat_map(|t| t.iter()) {
         if !(c.applies)(scene, Target::Item(id)) || c.name == "rotOrder" {
@@ -744,7 +764,7 @@ pub fn keyable_channels(scene: &Scene, id: u64) -> Vec<String> {
         out.extend(u.channel_names());
     }
     out.extend(crate::rig::PIVOT_CHANNELS.iter().map(|s| s.to_string()));
-    out.retain(|n| transform_part(n).is_some() || keyable(scene, id, n));
+    out.retain(|n| transform_part(n).is_some() || stack_part(n).is_some() || keyable(scene, id, n));
     out.dedup();
     out
 }
@@ -754,7 +774,7 @@ pub fn is_stepped(scene: &Scene, key: &ChannelKey) -> bool {
     if let Some(layer) = key.layer_id() {
         return crate::layer_channels::is_stepped(scene, layer, &key.channel);
     }
-    if transform_part(&key.channel).is_some() {
+    if transform_part(&key.channel).is_some() || stack_part(&key.channel).is_some() {
         return false;
     }
     let base = key.channel.split('.').next().unwrap_or("");
@@ -788,6 +808,9 @@ pub fn read(scene: &Scene, key: &ChannelKey) -> Option<f64> {
     }
     if let Some(v) = crate::rig::read(scene, key.item, &key.channel) {
         return v;
+    }
+    if stack_part(&key.channel).is_some() {
+        return stack_value(scene, key.item, &key.channel).map(|(v, axis)| v[axis]);
     }
     let item = scene.item(key.item)?;
     if let Some((group, axis)) = transform_part(&key.channel) {
@@ -836,6 +859,16 @@ pub fn write(scene: &mut Scene, key: &ChannelKey, value: f64) -> Result<()> {
     }
     if let Some(r) = crate::rig::write(scene, key.item, &key.channel, value) {
         return r;
+    }
+    if let Some((eid, group, axis)) = stack_part(&key.channel) {
+        let entry = scene
+            .item_mut(key.item)
+            .and_then(|i| i.transform_stack.as_mut())
+            .and_then(|s| s.entry_by_id_mut(eid))
+            .filter(|e| e.kind.channel_group() == group)
+            .ok_or("No such transform entry")?;
+        entry.value[axis] = value;
+        return Ok(());
     }
     if let Some((group, axis)) = transform_part(&key.channel) {
         let item = scene.item_mut(key.item).ok_or("Missing item")?;

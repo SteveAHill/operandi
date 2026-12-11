@@ -1185,6 +1185,8 @@ mod transform_parity_options;
 mod transform_stack_bypass;
 #[path = "transform_stack_commands.rs"]
 mod transform_stack_commands;
+#[path = "transform_stack_keys.rs"]
+mod transform_stack_keys;
 #[path = "transform_steps.rs"]
 mod transform_steps;
 #[path = "transformed_component_tools.rs"]
