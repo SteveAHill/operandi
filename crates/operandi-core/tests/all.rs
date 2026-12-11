@@ -1198,6 +1198,8 @@ mod undo_fold;
 mod undo_marks;
 #[path = "undo_memory_budget.rs"]
 mod undo_memory_budget;
+#[path = "unicode_file_names.rs"]
+mod unicode_file_names;
 #[cfg(operandi_specs)]
 #[path = "unit_primitive_clean_spec.rs"]
 mod unit_primitive_clean_spec;
