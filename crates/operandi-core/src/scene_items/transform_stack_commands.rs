@@ -1,17 +1,19 @@
 //! Commands that edit an item's transform stack (#1074, ITS-30..33): add an
 //! entry, delete it, move a row, reset it, rename it and set its value.
-//! Each is one undo step and goes through `Editor::edit_transform_stack`;
-//! the scripts are `operandi.transform.addEntry` and friends.
+//! Each is one undo step and goes through `Editor::edit_transform_stack`
+//! (editor/transform_stack_edit.rs); the scripts are
+//! `operandi.transform.addEntry` and friends (their parsing sits with the
+//! registry entries, command_registry/commands/transform_stack.rs).
 //!
 //! Entries are named by their stable `id` (never reused), so a script
 //! keeps working when rows move. Rows are counted from the top, 0 first.
 //! Provisional: the primary Position / Rotation / Scale rows can be moved
 //! but never deleted or renamed (ITS-32).
-use crate::command_exec::{opt_str, opt_u64, req_str, req_u32, vec3};
+use crate::scene_items::scene::Scene;
 use crate::scene_items::transform_stack::{StackKind, StackSlot, TransformStack};
-use crate::{Command, Editor, Result, Scene};
+
+type Result<T> = std::result::Result<T, String>;
 use glam::DVec3;
-use serde_json::{Map, Value};
 
 /// One edit of an item's transform stack.
 #[derive(Clone, Debug, PartialEq)]
@@ -44,58 +46,8 @@ pub enum StackEdit {
     },
 }
 
-fn parse_kind(word: &str) -> Result<StackKind> {
-    StackKind::ALL
-        .into_iter()
-        .find(|k| k.label().eq_ignore_ascii_case(word))
-        .ok_or_else(|| format!("kind is position, rotation or scale, not {word}"))
-}
-
-fn row_arg(a: &Map<String, Value>, key: &str) -> Result<usize> {
-    Ok(req_u32(a, key)? as usize)
-}
-
-/// The script entry point for every `operandi.transform.*Entry` command.
-pub(crate) fn script_command(
-    e: &mut Editor,
-    name: &str,
-    a: &Map<String, Value>,
-) -> Result<Option<Command>> {
-    let item = match opt_u64(a, "item")? {
-        Some(id) => id,
-        None => e.scene.selection.item.ok_or("No active item")?,
-    };
-    let entry = || req_u32(a, "entry");
-    let edit = match name.rsplit('.').next().unwrap_or(name) {
-        "addEntry" => StackEdit::Add {
-            kind: parse_kind(req_str(a, "kind")?)?,
-            row: match a.get("row") {
-                None | Some(Value::Null) => 0,
-                Some(_) => row_arg(a, "row")?,
-            },
-            name: opt_str(a, "name")?.map(str::to_owned),
-        },
-        "deleteEntry" => StackEdit::Delete { entry: entry()? },
-        "moveEntry" => StackEdit::Move {
-            from: row_arg(a, "from")?,
-            to: row_arg(a, "to")?,
-        },
-        "resetEntry" => StackEdit::Reset { entry: entry()? },
-        "renameEntry" => StackEdit::Rename {
-            entry: entry()?,
-            name: req_str(a, "name")?.to_owned(),
-        },
-        "setEntry" => StackEdit::SetValue {
-            entry: entry()?,
-            value: vec3(a.get("value").ok_or("value is required")?)?,
-        },
-        other => return Err(format!("{other} isn't a transform stack command")),
-    };
-    Ok(Some(Command::TransformStackEdit { item, edit }))
-}
-
 impl StackEdit {
-    fn label(&self) -> &'static str {
+    pub(crate) fn label(&self) -> &'static str {
         match self {
             StackEdit::Add { .. } => "Add Transform Entry",
             StackEdit::Delete { .. } => "Delete Transform Entry",
@@ -155,22 +107,6 @@ impl Scene {
         let item = self.item_mut(id).ok_or("Missing item")?;
         outcome?;
         item.transform_stack = (!stack.is_default()).then(|| Box::new(stack));
-        Ok(())
-    }
-}
-
-impl Editor {
-    /// One transform stack edit as one undo step. A refusal changes nothing
-    /// and an edit that changes nothing records nothing.
-    pub(crate) fn edit_transform_stack(&mut self, id: u64, edit: StackEdit) -> Result<()> {
-        self.require_idle()?;
-        let mut candidate = self.scene.clone();
-        candidate.apply_stack_edit(id, &edit)?;
-        if candidate == self.scene {
-            return Ok(());
-        }
-        let before = std::mem::replace(&mut self.scene, candidate);
-        self.record(edit.label().to_owned(), before);
         Ok(())
     }
 }
