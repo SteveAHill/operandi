@@ -110,6 +110,11 @@ choice! {
     }
 }
 
+/// Input Black / White Level bound (#1113): scene-linear values can be far
+/// past 1 (daylight is around 22 W/sr/m2), so this is only a sanity bound,
+/// the same as White Level's, not a working range.
+const INPUT_LEVEL_LIMIT: f64 = 1e6;
+
 /// One Render Output's settings, with the measured starting values.
 /// Fractions are 0..1, distances metres.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -245,12 +250,12 @@ impl OutputSettings {
             ("Vignette Amount", Percent(&mut self.vignette)),
             (
                 "Input Black Level",
-                Number(&mut self.input_black, -10., 10.),
+                Number(&mut self.input_black, -INPUT_LEVEL_LIMIT, INPUT_LEVEL_LIMIT),
             ),
             ("Input Gray Level", Number(&mut self.input_gray, 0.01, 10.)),
             (
                 "Input White Level",
-                Number(&mut self.input_white, -10., 10.),
+                Number(&mut self.input_white, -INPUT_LEVEL_LIMIT, INPUT_LEVEL_LIMIT),
             ),
             ("Hue Offset", Number(&mut self.hue_offset, -360., 360.)),
             ("Saturation", PercentIn(&mut self.saturation, 0., 10.)),
