@@ -721,7 +721,7 @@ mod tests {
     fn history_app() -> Operandi {
         let mut app = Operandi::empty();
         app.editor.scene = serde_json::from_str(include_str!(
-            "../../../../docs/i2/expectations/graphs/G0.json"
+            "../../../../fixtures/i2/expectations/graphs/G0.json"
         ))
         .unwrap();
         app.editor.synchronize_identities().unwrap();
@@ -868,7 +868,7 @@ mod tests {
         for tool in ["cone", "ellipsoid", "spike", "smooth shift", "thicken"] {
             let mut a = Operandi::empty();
             a.editor.scene = serde_json::from_str(include_str!(
-                "../../../../docs/i2/expectations/graphs/G0.json"
+                "../../../../fixtures/i2/expectations/graphs/G0.json"
             ))
             .unwrap();
             a.execute(tool);
@@ -883,7 +883,7 @@ mod tests {
     fn mode_availability_run_confirmation_still_precedes_refused_mode() {
         let mut a = Operandi::empty();
         a.editor.scene = serde_json::from_str(include_str!(
-            "../../../../docs/i2/expectations/graphs/G0.json"
+            "../../../../fixtures/i2/expectations/graphs/G0.json"
         ))
         .unwrap();
         a.activate(Tool::Move);
@@ -904,7 +904,7 @@ mod tests {
     fn mode_availability_native_readiness_checks_and_remapping() {
         let mut a = Operandi::empty();
         a.editor.scene = serde_json::from_str(include_str!(
-            "../../../../docs/i2/expectations/graphs/G0.json"
+            "../../../../fixtures/i2/expectations/graphs/G0.json"
         ))
         .unwrap();
         a.bindings.insert("Edges".into(), "Ctrl+2".into());
