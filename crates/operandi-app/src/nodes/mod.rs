@@ -8,6 +8,8 @@ pub(crate) mod graph_editor_mouse_tests;
 pub(crate) mod materialx_ui;
 #[cfg(test)]
 pub(crate) mod materialx_ui_tests;
+#[cfg(test)]
+pub(crate) mod node_board_canvas_tests;
 pub(crate) mod node_edit_ui;
 #[cfg(test)]
 pub(crate) mod node_edit_ui_tests;
