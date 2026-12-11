@@ -1727,6 +1727,28 @@ pub(crate) fn interpolation(key: &str) -> tf::Field<Parameters> {
     )
 }
 
+/// Edge Bevel / Chamfer Segments row (split out of [`edge_bevel_form`]).
+fn chamfer_segments_field(f: &mut Form, round: bool, corner_shape: &str) {
+    // Segments (the tester, 2026-11-25, Round Level replaced by Segments;
+    // counting fixed by the maintainer, 2026-11-26): the rows of polygons
+    // across the strip, 1 to 1024, 1 being one flat strip. Edge Chamfer's
+    // Segments always counted this way (EBC-D-02), so the two tools and
+    // their scripts agree. Round Level L is 2·L rows (EBC-B3-02); scripts
+    // can still set `level`.
+    f.field(
+        whole(
+            "chamfer_segments",
+            "Segments",
+            (1., f64::from(operandi_core::edge_bevel::MAX_ROWS)),
+            "Segments requires an integer from 1 to 1024",
+            |p| p.chamfer.segments as f64,
+            |p, n| p.chamfer.segments = n,
+        )
+        .enabled_if(round, corner_shape)
+        .tip("Rows of polygons across the bevel. 1 is one flat strip; with a profile, 1 follows the profile's own points"),
+    );
+}
+
 /// Edge Bevel / Edge Chamfer properties (EBC-D-01/02). Options the specs
 /// haven't measured are shown greyed out at their Reset values.
 fn edge_bevel_form(
@@ -1785,24 +1807,7 @@ fn edge_bevel_form(
     let profiled = p.edge_bevel.profile.active();
     let round = profiled || p.edge_bevel.shape == EdgeBevelShape::Round;
     let corner_shape = "Square and Sharp ignore this; they always run through the original edge";
-    // Segments (the tester, 2026-11-25, Round Level replaced by Segments;
-    // counting fixed by the maintainer, 2026-11-26): the rows of polygons
-    // across the strip, 1 to 64, 1 being one flat strip. Edge Chamfer's
-    // Segments always counted this way (EBC-D-02), so the two tools and
-    // their scripts agree. Round Level L is 2·L rows (EBC-B3-02); scripts
-    // can still set `level`.
-    f.field(
-        whole(
-            "chamfer_segments",
-            "Segments",
-            (1., 64.),
-            "Segments requires an integer from 1 to 64",
-            |p| p.chamfer.segments as f64,
-            |p, n| p.chamfer.segments = n,
-        )
-        .enabled_if(round, corner_shape)
-        .tip("Rows of polygons across the bevel. 1 is one flat strip; with a profile, 1 follows the profile's own points"),
-    );
+    chamfer_segments_field(f, round, corner_shape);
     let shape = pick(
         "edge-bevel-shape",
         "Edge Shape",

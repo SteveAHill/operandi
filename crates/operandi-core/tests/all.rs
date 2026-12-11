@@ -263,6 +263,8 @@ mod edge_bevel_l_shape;
 #[cfg(operandi_specs)]
 #[path = "edge_bevel_measured.rs"]
 mod edge_bevel_measured;
+#[path = "edge_bevel_miter_ring.rs"]
+mod edge_bevel_miter_ring;
 #[path = "edge_bevel_normal_map.rs"]
 mod edge_bevel_normal_map;
 #[path = "edge_bevel_options.rs"]

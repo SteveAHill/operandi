@@ -2932,15 +2932,15 @@ fn emitter_shader(light: &LightSettings) -> Option<RenderShader> {
 /// Segments round a cylinder light's tube.
 const CYLINDER_SEGMENTS: usize = 32;
 
-/// The cylinder light's open tube along local X (LPQ-02: ends dark) in
-/// world space: positions and outward-facing triangles.
+/// The cylinder light's open tube along local Z (ends dark), centred on the
+/// item, in world space: positions and outward-facing triangles.
 pub fn cylinder_tube(world: DMat4, radius: f64, length: f64) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
     let h = length / 2.0;
     let mut positions = Vec::new();
     for k in 0..CYLINDER_SEGMENTS {
         let a = k as f64 / CYLINDER_SEGMENTS as f64 * std::f64::consts::TAU;
-        for x in [-h, h] {
-            let p = world.transform_point3(DVec3::new(x, radius * a.cos(), radius * a.sin()));
+        for z in [-h, h] {
+            let p = world.transform_point3(DVec3::new(radius * a.cos(), radius * a.sin(), z));
             positions.push(p.as_vec3().to_array());
         }
     }
@@ -2955,7 +2955,7 @@ pub fn cylinder_tube(world: DMat4, radius: f64, length: f64) -> (Vec<[f32; 3]>, 
     (positions, triangles)
 }
 
-/// Cylinder lights (LP-CY, tube along local X with dark ends, LPQ-02) and
+/// Cylinder lights (LP-CY, tube along local Z with dark ends) and
 /// mesh lights (LP-MS) as glowing surfaces: emission = colour × Radiance
 /// × (1 − Dissolve) (`emission_strength`, LXP-B02a), seen by camera rays
 /// only with Visible to Camera, by diffuse / glossy rays with Affect Diffuse / Specular, casting no
@@ -5544,7 +5544,7 @@ mod tests {
         "/../../fixtures/photometry/operandi-downlight.ies"
     );
 
-    /// LP-CY: an open tube along local X, outward-facing, glowing L.
+    /// LP-CY: an open tube along local Z, outward-facing, glowing L.
     #[test]
     fn cylinder_lights_become_glowing_tubes() {
         let (mut scene, id) = one_light(LightKind::Cylinder, Default::default());
@@ -5552,17 +5552,17 @@ mod tests {
         let meshes = light_meshes(&scene, true).unwrap();
         assert_eq!(meshes.len(), 1);
         let m = &meshes[0];
-        // Every point sits on the 0.2 m tube, within ±0.5 m along X.
+        // Every point sits on the 0.2 m tube, within ±0.5 m along Z.
         for p in &m.positions {
-            assert!((f64::from(p[1]).hypot(f64::from(p[2])) - 0.2).abs() < 1e-6);
-            assert!((f64::from(p[0].abs()) - 0.5).abs() < 1e-6);
+            assert!((f64::from(p[0]).hypot(f64::from(p[1])) - 0.2).abs() < 1e-6);
+            assert!((f64::from(p[2].abs()) - 0.5).abs() < 1e-6);
         }
         // Outward: each triangle's normal points away from the axis.
         for t in &m.triangles {
             let v = |i: u32| DVec3::from(m.positions[i as usize].map(f64::from));
             let n = (v(t[1]) - v(t[0])).cross(v(t[2]) - v(t[0]));
             let c = (v(t[0]) + v(t[1]) + v(t[2])) / 3.0;
-            assert!(n.dot(DVec3::new(0.0, c.y, c.z)) > 0.0);
+            assert!(n.dot(DVec3::new(c.x, c.y, 0.0)) > 0.0);
         }
         let shader = m.shader.as_ref().unwrap();
         let strength = shader.ops[shader.inputs[Input::EmissionStrength as usize] as usize].value;
@@ -5718,6 +5718,11 @@ mod tests {
                 item.transform = at.clone();
                 light.prototype = Some(item.id);
                 scene.items.push(item);
+            }
+            // The tube runs along local Z: lay it flat above the plane.
+            let mut at = at;
+            if kind == LightKind::Cylinder {
+                at.rotation = DVec3::new(0.0, std::f64::consts::FRAC_PI_2, 0.0);
             }
             scene.add_light(light, at).unwrap();
         }

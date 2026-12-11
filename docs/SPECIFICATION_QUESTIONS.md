@@ -2519,8 +2519,8 @@ Readings of my own, for Jason to confirm:
 
 ### Light properties Tier 2 (light-properties-t2, 2026-11-06), provisional
 
-Built with the spec's picks LPQ-02 (cylinder tube along local X, ends
-dark), LPQ-03 (Physical Sun rows grey while it's off) and LPQ-04 (our own
+Built with the spec's picks LPQ-02 (cylinder tube: answered 2026-12-11,
+along local Z, centred on the item, ends dark; was local X), LPQ-03 (Physical Sun rows grey while it's off) and LPQ-04 (our own
 city list, default San Francisco 37.53° N, 122.30° W, UTC−8). Light
 Linking (LP-30..32) is **not built**: Operandi has no item groups yet
 (LPQ-05), and inventing them is out of scope.
@@ -11132,6 +11132,11 @@ Emboss press (SF-25). 75 of the 146 reference cases match
 - Built: EBS-07 (the sliding end of EBS-01..06 only for Round at one segment in Inset mode), EBS-08 (Round with more segments keeps the old point; one flat polygon at the rim closes the end), EBS-09 (Width mode the same), EBS-10 (Square and Sharp keep the point, their rows end on it, no end polygon). EBS-11's stray point and EBS-12's open seam are not copied (the clean-rule principle): no loose point, and Square is welded at every segment count.
 - **EBS-Q1** Width mode at one Round segment wasn't measured (EBS-09 is Level 1). Built as "Width keeps the point": a flat triangle at the rim closes the end. Does the reference slide the end there as Inset mode does? *Provisional.*
 - **EBS-Q2** A library profile in place of Round/Square/Sharp follows the segment rule (one segment in Inset mode slides, otherwise the point is kept). Unmeasured. *Provisional.*
+
+## Edge Bevel Mitering Offset around the ends (research note EBM-01..05, 2026-12-11, branch edge-bevel-miter-ring)
+
+- Built: EBM-01/04 (the offset edges close into one ring: each end polygon gets one straight edge between the two side rows' points), EBM-03 (the band between the bevel's end and that edge is one flat polygon). EBM-02 already held on main: a bevelled edge ending at a corner cuts the corner off the end polygon, no triangle. All five reference cases (square and triangle ends, mitering on/off, Round Level 0/1) match point and polygon counts.
+- **EBM-Q1** Several bevelled edges meeting at one corner, Width mode, Square/Sharp shapes and non-flat end regions weren't measured. Polygons beside a bevelled edge keep following the strip's outline; every other polygon next to a strip gets one straight edge. Where two ends' rows across one end polygon would cross (three sides of a square bevelled wide), the end polygons keep no row. *Provisional.*
 
 ## Setup toolset gaps (MISSING-TOOLS 2026-11-23, branch setup-toolset-gaps)
 
