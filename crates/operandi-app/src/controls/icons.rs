@@ -627,6 +627,24 @@ pub enum Icon {
     UvExport,
     /// UV tab: Peeler.
     UvPeeler,
+    /// Channels panel header (CHL-130): Load Animated Only.
+    ChannelsAnimatedOnly,
+    /// Channels panel header (CHL-130): Load Group Members.
+    ChannelsGroupMembers,
+    /// Channels panel header (CHL-130): Load Item Channels.
+    ChannelsItem,
+    /// Channels panel header (CHL-130): Load Selected.
+    ChannelsLoadSelected,
+    /// Channels panel header (CHL-130): Lock.
+    ChannelsLock,
+    /// Channels panel header (CHL-130): view options.
+    ChannelsOptions,
+    /// Channels panel header (CHL-130): search.
+    ChannelsSearch,
+    /// Channels panel header (CHL-130): search, row open (CHL-190).
+    ChannelsSearchOn,
+    /// Channels panel header (CHL-130): Load Transform Channels.
+    ChannelsTransform,
 }
 /// One table: each icon's file in assets/icons (named as in the generator's
 /// output) and its embedded artwork. Add Loop uses the Loop Cut artwork;
@@ -1288,6 +1306,15 @@ icon_files! {
     PrimPlane => "prim-plane",
     UvExport => "uv-export",
     UvPeeler => "uv-peeler",
+    ChannelsAnimatedOnly => "channels-animated-only",
+    ChannelsGroupMembers => "channels-group-members",
+    ChannelsItem => "channels-item",
+    ChannelsLoadSelected => "channels-load-selected",
+    ChannelsLock => "channels-lock",
+    ChannelsOptions => "channels-options",
+    ChannelsSearch => "channels-search",
+    ChannelsSearchOn => "channels-search-on",
+    ChannelsTransform => "channels-transform",
 }
 
 fn rasterize(icon: Icon, pixels: u32) -> Result<ColorImage, String> {

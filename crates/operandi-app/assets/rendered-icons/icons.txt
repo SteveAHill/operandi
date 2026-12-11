@@ -52,6 +52,15 @@ center-x CenterX
 center-y CenterY
 center-z CenterZ
 channel-links ChannelLinks
+channels-animated-only ChannelsAnimatedOnly
+channels-group-members ChannelsGroupMembers
+channels-item ChannelsItem
+channels-load-selected ChannelsLoadSelected
+channels-lock ChannelsLock
+channels-options ChannelsOptions
+channels-search ChannelsSearch
+channels-search-on ChannelsSearchOn
+channels-transform ChannelsTransform
 compensation Compensation
 constrain Constrain
 constrain-background ConstrainBackground
