@@ -80,7 +80,6 @@
 266 crates/operandi-app/src/view/viewport_properties/rows.rs panel_tabs
 353 crates/operandi-app/src/viewport/handles.rs all_handles
 159 crates/operandi-app/src/viewport/handles.rs handle_axis
-315 crates/operandi-app/src/viewport/view_ui.rs view_ui
 154 crates/operandi-app/src/window_layout/form/command_form.rs add_form
 164 crates/operandi-app/src/window_layout/form/dialog.rs contents
 164 crates/operandi-app/src/window_layout/form_editor.rs form_properties
