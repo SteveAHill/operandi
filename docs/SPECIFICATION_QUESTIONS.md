@@ -11328,6 +11328,18 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   respective stages. Group flattening, shadow cascades and a viewport
   color-space selector have no matching Advanced controls here.
 
+### Viewport colour management (Advanced viewport §6, provisional)
+
+- **VCM-Q01.** In an Advanced view, choose Color Space OCIO, sRGB or
+  Linear. sRGB is the default and keeps the earlier drawing; Quality sets
+  OCIO (§11). OCIO reads `$OCIO`, else the built-in CG config (Operandi has
+  no global OCIO setting yet), and uses its default display and view from
+  linear Rec.709. The shading is display-referred 8-bit, so OCIO sees only
+  0–1 linear values (no HDR highlights) and is baked into a 33³ table.
+  Only Advanced surfaces change; wire, grid, background and overlays don't.
+  The §6 preference that turns colour management on for all views is not
+  built. Which of these should differ, and does OCIO cover the background?
+
 ### Progressive depth of field (Advanced viewport §8, provisional)
 
 - Look through a perspective camera with Depth of Field enabled, turn on

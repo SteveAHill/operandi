@@ -25,6 +25,9 @@ choices!(ShadowCascades, Off => "Off", X2 => "x2", X3 => "x3", X4 => "x4");
 choices!(ScreenReflections, Off => "Off", Fast => "Fast", Blurry => "Blurry");
 choices!(ShadowResolution, Low => "Low", Mid => "Mid", High => "High");
 choices!(Dither, Off => "Off", Ordered => "Ordered");
+// Advanced viewport §6, in the spec's order. sRGB is how every view drew
+// before this setting, so it stays the default (view_colour.rs).
+choices!(ColorSpace, Ocio => "OCIO", Srgb => "sRGB", Linear => "Linear");
 choices!(SurfaceAa, System => "System", Off => "Off", Msaa => "MSAA");
 choices!(MsaaSamples, One => "1x", Four => "4x");
 choices!(WireframeAa, Off => "Off", System => "System", Full => "Full");
@@ -220,6 +223,8 @@ pub(crate) struct Options {
     pub screen_reflections: ScreenReflections,
     pub shadow_filter: bool,
     pub dither: Dither,
+    #[serde(skip_serializing_if = "ColorSpace::is_srgb")]
+    pub color_space: ColorSpace,
     pub anisotropic: Anisotropic,
     pub display_override: DisplayOverride,
     pub curvature_display: CurvatureDisplay,
@@ -262,6 +267,23 @@ fn progressive_aa_off(frames: &u8) -> bool {
 impl SurfaceAa {
     fn is_system(&self) -> bool {
         *self == Self::System
+    }
+}
+
+impl ColorSpace {
+    fn is_srgb(&self) -> bool {
+        *self == Self::Srgb
+    }
+
+    /// The shader's `look.colour.x` (view_colour.wgsl): 0 leaves the
+    /// picture as drawn, 1 shows its linear values, 2 looks them up in
+    /// the OCIO table.
+    pub(crate) fn shader_code(self) -> f32 {
+        match self {
+            Self::Srgb => 0.,
+            Self::Linear => 1.,
+            Self::Ocio => 2.,
+        }
     }
 }
 
@@ -314,6 +336,7 @@ impl Default for Options {
             screen_reflections: ScreenReflections::Off,
             shadow_filter: true,
             dither: Dither::Ordered,
+            color_space: ColorSpace::Srgb,
             anisotropic: Anisotropic::Off,
             display_override: DisplayOverride::None,
             curvature_display: CurvatureDisplay::Off,
@@ -381,6 +404,8 @@ impl Preset {
                 options.shadow_cascades = ShadowCascades::X2;
                 options.surface_aa = SurfaceAa::Off;
                 options.wireframe_aa = WireframeAa::Full;
+                // §11: the Quality preset views through OCIO.
+                options.color_space = ColorSpace::Ocio;
             }
             Self::Simplified => {
                 drawing.ambient_intensity = 44;

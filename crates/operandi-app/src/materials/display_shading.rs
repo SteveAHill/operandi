@@ -191,6 +191,8 @@ struct Look {
   // Advanced: (material detail, textures, normal maps, bump maps) and
   // (ordered dither, shadow filter, area light samples, AO receiver).
   advanced: vec4<f32>, advanced_effects: vec4<f32>,
+  // The colour space (gpu/view_colour.wgsl): (0 sRGB, 1 Linear, 2 OCIO; -, -, -).
+  colour: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> look: Look;
 // A view-space direction in world space (display_shading.rs ViewBasis).

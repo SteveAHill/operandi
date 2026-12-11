@@ -1,4 +1,4 @@
-<!-- help-ids: view3d.shadingStyle, view3d.showGnzShadows, operandi.view3d.advancedAmbientOcclusion, operandi.view3d.advancedAnisotropic, operandi.view3d.advancedAoBlurRadius, operandi.view3d.advancedAoIntensity, operandi.view3d.advancedAoRadius, operandi.view3d.advancedAreaLightSamples, operandi.view3d.advancedBumpMaps, operandi.view3d.advancedCurvatureDisplay, operandi.view3d.advancedCurvatureIntensity, operandi.view3d.advancedCurvatureMode, operandi.view3d.advancedDetail, operandi.view3d.advancedDisplay, operandi.view3d.advancedDither, operandi.view3d.advancedEnvironmentReflections, operandi.view3d.advancedLighting, operandi.view3d.advancedMultisampleCount, operandi.view3d.advancedNormalMaps, operandi.view3d.advancedPreset, operandi.view3d.advancedProgressiveAa, operandi.view3d.advancedProgressiveDof, operandi.view3d.advancedScreenSpaceReflections, operandi.view3d.advancedShadowCascades, operandi.view3d.advancedShadowFilter, operandi.view3d.advancedShadowResolution, operandi.view3d.advancedSurfaceAa, operandi.view3d.advancedTextures, operandi.view3d.advancedWireframeAa ; template: panel ; since: 0.1.0 -->
+<!-- help-ids: view3d.shadingStyle, view3d.showGnzShadows, operandi.view3d.advancedAmbientOcclusion, operandi.view3d.advancedAnisotropic, operandi.view3d.advancedAoBlurRadius, operandi.view3d.advancedAoIntensity, operandi.view3d.advancedAoRadius, operandi.view3d.advancedAreaLightSamples, operandi.view3d.advancedBumpMaps, operandi.view3d.advancedColorSpace, operandi.view3d.advancedCurvatureDisplay, operandi.view3d.advancedCurvatureIntensity, operandi.view3d.advancedCurvatureMode, operandi.view3d.advancedDetail, operandi.view3d.advancedDisplay, operandi.view3d.advancedDither, operandi.view3d.advancedEnvironmentReflections, operandi.view3d.advancedLighting, operandi.view3d.advancedMultisampleCount, operandi.view3d.advancedNormalMaps, operandi.view3d.advancedPreset, operandi.view3d.advancedProgressiveAa, operandi.view3d.advancedProgressiveDof, operandi.view3d.advancedScreenSpaceReflections, operandi.view3d.advancedShadowCascades, operandi.view3d.advancedShadowFilter, operandi.view3d.advancedShadowResolution, operandi.view3d.advancedSurfaceAa, operandi.view3d.advancedTextures, operandi.view3d.advancedWireframeAa ; template: panel ; since: 0.1.0 -->
 # Advanced viewport shading
 
 Advanced shading shows materials and lighting as you work in a 3D view.
@@ -30,6 +30,7 @@ still see its material and texture.
 | **Ambient Occlusion** | **Off** by default. Choose **Hybrid** to darken contacts and creases on opaque meshes in Advanced shading. |
 | **AO Radius**, **AO Intensity**, **AO Blur Radius** | Set how far surfaces affect each other, how dark the effect is, and how much the edges soften. |
 | **Dither** | **Ordered** reduces banding across smooth surfaces. |
+| **Color Space** | How the view shows the colour of its Advanced surfaces. **sRGB** is the default and the usual look. **Linear** shows the raw linear values without display encoding, so the picture looks darker. **OCIO** shows them through an OCIO colour configuration's default display and view (see below). Each view keeps its own choice. |
 | **Anisotropic Filtering** | **GPU Max** keeps textures sharper at shallow viewing angles, where supported by the GPU. |
 | **Surface Anti-Aliasing** | **System** uses the viewport’s standard sample count. **Off** uses one sample. Choose **MSAA** to pick the **Multisample Count** directly. **4x** uses more graphics memory and falls back to one sample on graphics cards that lack support. |
 | **Progressive AA Frames** | Refines mesh edges while the view holds still. Set it to **1** to turn it off. Moving the camera, editing the scene or resizing the view starts the refinement over. When graphics memory is tight, the view can skip refinement. |
@@ -44,13 +45,30 @@ Under graphics memory pressure, the viewport can temporarily skip screen-space
 curvature to keep meshes visible.
 
 Choose **Quality** from **Presets** for Full materials, filtered High shadows
-with **x2** cascades, both kinds of surface detail and **Full** wireframe anti-aliasing. Choose **Simplified Modelling**
+with **x2** cascades, both kinds of surface detail, **Full** wireframe anti-aliasing
+and the **OCIO** color space. Choose **Simplified Modelling**
 for Basic materials with shadows, normal maps and bump maps switched off and
 **Screen-Space Normals** curvature and 16 progressive AA frames enabled.
 
 **Topology (AVP)** and **Topology Intersection (AVP)** both give active meshes
 the Advanced style with **Ghost** transparency and **Overlay** on.
 **Flat Shaded** is off. Both presets currently apply the same settings.
+
+## View through OCIO
+
+With **Color Space** set to **OCIO**, the view uses the OCIO configuration
+file named by the `OCIO` environment variable when Operandi starts. Without
+one, it uses the OCIO CG configuration built into Operandi, whose default
+view is an ACES 2.0 SDR display transform for an sRGB display. It tones
+down bright highlights and keeps colours from clipping harshly.
+
+The configuration's default display and view are used. The Operandi log
+names them the first time a view uses OCIO. If the configuration can't be
+read, OCIO views look the same as **sRGB** and the log says why. When
+graphics memory is tight, OCIO views can also show **sRGB** for a while.
+
+Color Space affects Advanced surfaces only: wireframes, grids, the
+background and other overlays keep their usual colours.
 
 ## Preview a camera’s depth of field
 

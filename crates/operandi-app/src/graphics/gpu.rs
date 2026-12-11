@@ -13,6 +13,7 @@ mod render_device;
 mod render_stills;
 mod screen_reflections;
 mod ssao;
+pub(crate) mod view_colour;
 
 use self::advanced_shadows::ShadowMap;
 use crate::gpu_arena::{Arena, Runs, Store};
@@ -242,7 +243,9 @@ impl Look {
             }
         })
     }
-    pub(crate) fn advanced_uniform(&self) -> [f32; 8] {
+    /// The Look's last three rows: the Advanced material and effect
+    /// switches, then the colour space (view_colour.wgsl).
+    pub(crate) fn advanced_uniform(&self) -> [f32; 12] {
         let flag = |on| if on { 1. } else { 0. };
         [
             self.advanced.detail.index() as f32,
@@ -257,6 +260,10 @@ impl Look {
                     .clamp(1, advanced_view::AREA_SAMPLES_MAX),
             ),
             flag(self.ssao_receiver),
+            self.advanced.color_space.shader_code(),
+            0.,
+            0.,
+            0.,
         ]
     }
 
@@ -272,8 +279,9 @@ impl Look {
     /// Then the environment light's 13 rows (`EnvLook`), then the wire fade
     /// (on, gone, full, -), then the glass row, then
     /// the plain vertex-map colour slim fill corners take
-    /// (fill_slim.rs `plain_map`), the curvature row and two Advanced rows.
-    const SIZE: u64 = (2 + 2 + 1 + 2 + 1 + 3 + 13 + 1 + 1 + 1 + 1 + 2) * 16;
+    /// (fill_slim.rs `plain_map`), the curvature row, two Advanced rows and
+    /// the colour space row.
+    const SIZE: u64 = (2 + 2 + 1 + 2 + 1 + 3 + 13 + 1 + 1 + 1 + 1 + 3) * 16;
     /// mode (style, smoothing, opacity, overlay), the colored wire, the
     /// live display-style colours and tuning (display_shading.rs), then
     /// `plain` (the Wireframe colour baked into edge vertices; w = 1 to
@@ -1174,6 +1182,10 @@ pub struct ViewportGpu {
     progressive_aa: Option<progressive_aa::Pipelines>,
     optional_surface_headroom: u64,
     reflection_placeholder: screen_reflections::Snapshot,
+    /// The OCIO table, or its stand-in (view_colour.rs).
+    colour_lut: view_colour::Lut,
+    /// Baking the OCIO table failed (logged once).
+    colour_lut_failed: bool,
     pub(crate) state: egui_wgpu::RenderState,
     /// The outline pass may bind the depth buffer read-only. Not on
     /// DirectX 12: there that pass's command list fails to close
@@ -1403,6 +1415,7 @@ impl ViewportGpu {
         let env_light = EnvLightGpu::new(device, &state.queue);
         let behind = BehindGpu::new(device, [1, 1]);
         let reflection_placeholder = screen_reflections::Snapshot::new(device, [0, 0]);
+        let colour_lut = view_colour::Lut::placeholder(device);
         let [patch_scene_group, scene_group] =
             [&patch_scene_layout, &shadow_sample_layout].map(|layout| {
                 scene_group(
@@ -1412,7 +1425,12 @@ impl ViewportGpu {
                     &shadow_sampler,
                     &materials,
                     &matcaps,
-                    (&env_light, &behind.view, &reflection_placeholder),
+                    (
+                        &env_light,
+                        &behind.view,
+                        &reflection_placeholder,
+                        &colour_lut,
+                    ),
                 )
             });
         let patch_pipelines = patch_pipelines(
@@ -1434,6 +1452,8 @@ impl ViewportGpu {
             shadow_budget: super::viewport_shadows::FALLBACK_BUDGET,
             optional_surface_headroom: u64::MAX,
             reflection_placeholder,
+            colour_lut,
+            colour_lut_failed: false,
             progressive_aa: None,
             materials,
             matcaps,
@@ -2462,6 +2482,11 @@ impl ViewportGpu {
         self.select_raster(opaque_world.and_then(|world| world.raster_samples));
         let cycles_colour = picture.is_some_and(|frame| frame.depth.is_none());
         self.ensure_target(view, size, cycles_colour);
+        // Before the picture's key, which counts whether the table is on
+        // the card (`card_state`).
+        if opaque_world.is_some_and(|world| self.sync_colour_lut(world)) {
+            self.rebuild_scene_group();
+        }
         let effects = self.prepare_screen_effects(view, size, opaque_world);
         self.prepare_screen_reflections(view, size, opaque_world);
         // GitHub #510: nothing this view draws has changed since its last
@@ -2720,6 +2745,7 @@ impl ViewportGpu {
         let mut state = operandi_core::fxhash::FxHasher::default();
         state.write_u64(self.changes);
         state.write_u64(crate::theme::generation());
+        state.write_u64(self.colour_lut_bytes());
         // The colours themselves too: they differ between view kinds
         // (theme.rs `use_scheme`) with the theme unchanged.
         for colour in [
@@ -4250,6 +4276,7 @@ fn scene_layout_entries() -> (wgpu::BindGroupLayoutEntry, Vec<wgpu::BindGroupLay
         count: None,
     });
     scene_entries.push(screen_reflections::layout_entry());
+    scene_entries.push(view_colour::layout_entry());
     (uniform_entry, scene_entries)
 }
 
@@ -5048,7 +5075,8 @@ fn world_shader(materials: &str) -> String {
                 + &crate::uv_checker::wgsl()
                 + &crate::gpu_scene::tint_wgsl()
                 + crate::graphics::fill_slim::SLIM_NORMAL_WGSL
-                + &screen_reflections::world_shader()),
+                + &screen_reflections::world_shader()
+                + &view_colour::world_shader()),
         )
         .replace(
             "//{materials}",
@@ -5420,6 +5448,8 @@ fn fill_rgb(in: FillOut, solid: bool, opaque_pass: bool) -> vec3<f32> {
     let tone = select(vec3<f32>(0.0), vec3<f32>(1.0), curvature > 0.0);
     rgb = mix(rgb, tone, abs(curvature));
   }
+  // Advanced viewport §6: the view's colour space, then the dither.
+  if (style == 9) { rgb = view_colour(rgb); }
   if (style == 9 && look.advanced_effects.x > 0.5) {
     return clamp(rgb + ordered_dither(in.position.xy), vec3<f32>(0.0), vec3<f32>(1.0));
   }
@@ -6488,10 +6518,12 @@ fn scene_group(
     materials: &crate::material_gpu::MaterialGpu,
     matcaps: &MatcapGpu,
     // The environment light's picture and the picture behind glass.
-    (env, behind, reflections): (
+    // The OCIO table (view_colour.rs).
+    (env, behind, reflections, colour_lut): (
         &EnvLightGpu,
         &wgpu::TextureView,
         &screen_reflections::Snapshot,
+        &view_colour::Lut,
     ),
 ) -> wgpu::BindGroup {
     let view = shadow.texture.create_view(&wgpu::TextureViewDescriptor {
@@ -6531,6 +6563,7 @@ fn scene_group(
         resource: wgpu::BindingResource::TextureView(behind),
     });
     entries.push(reflections.binding());
+    entries.push(colour_lut.binding());
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Operandi scene (shadow map, image layers)"),
         layout,
@@ -6590,6 +6623,7 @@ impl ViewportGpu {
                 &self.env_light,
                 &self.behind.view,
                 &self.reflection_placeholder,
+                &self.colour_lut,
             ),
         );
         self.patch_scene_group = scene_group(
@@ -6603,6 +6637,7 @@ impl ViewportGpu {
                 &self.env_light,
                 &self.behind.view,
                 &self.reflection_placeholder,
+                &self.colour_lut,
             ),
         );
     }
@@ -6992,8 +7027,8 @@ mod tests {
             .map(|b| f32::from_le_bytes(*b))
             .collect();
         assert_eq!(f.len() as u64 * 4, Look::SIZE);
-        assert_eq!(f[f.len() - 8..], look.advanced_uniform());
-        let f = &f[..f.len() - 8];
+        assert_eq!(f[f.len() - 12..], look.advanced_uniform());
+        let f = &f[..f.len() - 12];
         assert_eq!(&f[f.len() - 4..], &[0.; 4], "curvature off");
         let f = &f[..f.len() - 4];
         // Before the curvature row: environment light, wire fade, glass,
