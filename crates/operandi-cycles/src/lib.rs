@@ -5719,6 +5719,11 @@ mod tests {
                 light.prototype = Some(item.id);
                 scene.items.push(item);
             }
+            // The tube runs along local Z: lay it flat above the plane.
+            let mut at = at;
+            if kind == LightKind::Cylinder {
+                at.rotation = DVec3::new(0.0, std::f64::consts::FRAC_PI_2, 0.0);
+            }
             scene.add_light(light, at).unwrap();
         }
         let eye = DVec3::new(1.5, 0.0, 1.0);
