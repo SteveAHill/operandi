@@ -21,7 +21,8 @@ fn test_directory(label: &str) -> std::path::PathBuf {
 }
 fn scene(name: &str) -> Scene {
     serde_json::from_slice(
-        &std::fs::read(root().join(format!("fixtures/i2/expectations/graphs/{name}.json"))).unwrap(),
+        &std::fs::read(root().join(format!("fixtures/i2/expectations/graphs/{name}.json")))
+            .unwrap(),
     )
     .unwrap()
 }
@@ -597,7 +598,8 @@ fn actual_temp_collision_preserves_v0_blocker_and_both_stage_owners() {
     let path = directory.join("owned.opscene");
     let temp = directory.join(format!(".owned.opscene.{}.tmp", std::process::id()));
     let original = std::fs::read(root().join("fixtures/i2/expectations/FILE_V0.opscene")).unwrap();
-    let sentinel = std::fs::read(root().join("fixtures/i2/expectations/BLOCKER_SENTINEL.bin")).unwrap();
+    let sentinel =
+        std::fs::read(root().join("fixtures/i2/expectations/BLOCKER_SENTINEL.bin")).unwrap();
     for state in 0..3 {
         std::fs::write(&path, &original).unwrap();
         std::fs::write(&temp, &sentinel).unwrap();
@@ -739,7 +741,9 @@ mod frozen_traces {
         serde_json::from_slice(&std::fs::read(root().join(path)).unwrap()).unwrap()
     }
     fn state(name: &str) -> Value {
-        data(&format!("fixtures/i2-simple/expectations/states/{name}.json"))
+        data(&format!(
+            "fixtures/i2-simple/expectations/states/{name}.json"
+        ))
     }
     fn traces() -> Vec<Value> {
         ["TRACES.json", "TRACES_EXTRA.json", "TRACES_ZERO.json"]
@@ -770,7 +774,9 @@ mod frozen_traces {
         image_ids(&i.identities, r["identity"].as_str().unwrap());
     }
     fn check_stage(e: &Editor, s: &ExtrudeStage, name: &str, anchor: &Value) {
-        let d = data(&format!("fixtures/i2-simple/expectations/stages/{name}.json"));
+        let d = data(&format!(
+            "fixtures/i2-simple/expectations/stages/{name}.json"
+        ));
         assert_eq!(s.key, d["stage_key"].as_u64().unwrap());
         assert_eq!(s.cursor as u64, d["local_cursor"].as_u64().unwrap());
         assert_eq!(s.ever_parked, d["has_ever_parked"].as_bool().unwrap());

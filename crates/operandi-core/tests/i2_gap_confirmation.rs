@@ -357,9 +357,10 @@ fn fixed_successful_active_and_parked_save_bytes() {
             (1, 1)
         );
         check(&e, state);
-        let expected =
-            std::fs::read(root().join(format!("fixtures/i2-gap-plan/wire/{want}.expected.opscene")))
-                .unwrap();
+        let expected = std::fs::read(
+            root().join(format!("fixtures/i2-gap-plan/wire/{want}.expected.opscene")),
+        )
+        .unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), expected);
         let decoded = persistence::load(&path).unwrap();
         assert_eq!(decoded, e.scene);
