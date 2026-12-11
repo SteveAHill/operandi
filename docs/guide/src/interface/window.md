@@ -89,12 +89,12 @@ report a problem.
     pages.
 13. **Tool Properties**: the active tool's settings. Type exact values
     here. With no tool active it says so.
-14. **Grid**: the ground grid, a floor of lines at ground level, with
-    colored lines for the main axes. **Grid** in the **Readout** gives
-    the size of one square. Models hide the grid where they are in front
-    of it, and the grid shows over any part of a model below or behind
-    it, so you can see where a model crosses the ground. The work plane's
-    grid works the same way.
+14. **Grid**: a lattice through the world origin. It lies on the ground
+    in **Perspective** and in free **Orthographic** views. In **Top**,
+    **Bottom**, **Front**, **Back**, **Left** and **Right**, it faces the
+    view. Colored lines mark the ground axes in angled views. **Grid**
+    in the **Readout** gives the size of one square. Models hide the grid
+    where they are in front of it, including the work plane's grid.
 15. **Work Plane**: the plane that new shapes are drawn and placed on.
     Unless you fix it, Operandi turns it to face the view; here it is the
     upright **XY** plane. The **Work Plane** button in the **Mode bar**
