@@ -720,7 +720,6 @@ impl Operandi {
         let mut lines = hooks.lines;
         // Keep the text fields the value cells registered while drawing.
         self.text_editors.extend(editors);
-        self.channels_list_user_dialog(ui.ctx());
         self.channels_list.tree = state;
         for event in events {
             lines.extend(self.channels_list_event(event));

@@ -2646,6 +2646,8 @@ Linking (LP-30..32) is **not built**: Operandi has no item groups yet
   modes); Channel Name unique per item (letters, digits, spaces, _);
   numbers clamp to the limits, Integers round; Divider is a heading row.
   Stored and saved; nothing links them. No Edit User Channel rename yet.
+  (Superseded 2026-12-11 by CHL-70: one store with the rig's user
+  channels, which key and link.)
 - **LPROP-Q37 Tags.** Built-in Comment (multi-line) plus custom types
   typed in Add Tags; one tag per type; no tag-definition preferences.
 
@@ -11480,10 +11482,11 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 - CHL-77: Delete Channel on several channels runs one command per channel,
   so it is one undo step per channel, not one in total (provisional).
 - #1103 (the Properties tab's Add User Channel box closed on every click):
-  that box now stays open until Add or a click outside. It still makes the
-  item's own user channels (item extras), a separate store from the rig
-  user channels the Channels panel makes; two stores for one idea is a gap
-  to settle.
+  fixed by CHL-70's one store: the tab's Add User Channel... now opens the
+  Channels panel's Create User Channel dialog, and its rows are the rig
+  user channels (each with a ✕ to delete it; a String's text is editable).
+  Older files' item-extras channels move to the rig's user channels on
+  open (spaces in a name become _, the old name stays the label).
 
 - CHL-103 (drag, provisional): only channel rows carry a drag; an item or
   Position/Rotation/Scale node row does not (dragging a node to bring all
