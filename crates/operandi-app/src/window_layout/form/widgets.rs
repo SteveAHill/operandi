@@ -330,15 +330,9 @@ fn number(
     let arrows_drag = ui
         .interact(arrows, id.with("scrub"), Sense::click_and_drag())
         .on_hover_cursor(CursorIcon::ResizeHorizontal);
-    // Jason 2026-12-11: dragging the value itself scrubs it like the
-    // arrows; a click without movement still opens it for typing with the
-    // whole value selected (UIC-51). Only while it isn't being typed in,
-    // so a click there still places the caret.
-    let body = value_body(ui, text_rect, id, focused, &edit, &shown);
-    let drag = match &body {
-        Some(b) if b.dragged() || b.drag_started() || b.drag_stopped() => b.clone(),
-        _ => arrows_drag.clone(),
-    };
+    // Dragging the value itself scrubs too; a still click types.
+    let body = crate::scrub::body(ui, &edit, &shown);
+    let drag = crate::scrub::driver(arrows_drag.clone(), body.as_ref());
     let colour = if drag.dragged() {
         theme::text()
     } else if drag.hovered() && ui.is_enabled() {
@@ -409,28 +403,6 @@ fn number(
         response.mark_changed();
     }
     Out { response, changed }
-}
-
-/// The value box's own drag area while it isn't being typed in: a drag
-/// scrubs like the arrows, a click without movement opens it for typing
-/// with the whole value selected (UIC-51).
-fn value_body(
-    ui: &Ui,
-    text_rect: Rect,
-    id: Id,
-    focused: bool,
-    edit: &Response,
-    shown: &str,
-) -> Option<Response> {
-    let body = (!focused && ui.is_enabled()).then(|| {
-        ui.interact(text_rect, id.with("body"), Sense::click_and_drag())
-            .on_hover_cursor(CursorIcon::ResizeHorizontal)
-    })?;
-    if body.clicked() {
-        let mut opening = true;
-        crate::numeric_tab::focus_and_select_on_open(edit, shown, &mut opening);
-    }
-    Some(body)
 }
 
 /// Two small opposed triangles, one each side of the centre.

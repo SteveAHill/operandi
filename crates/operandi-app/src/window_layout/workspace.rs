@@ -818,7 +818,6 @@ impl Operandi {
                 self.link_modes.insert(prefix.into(), mode.next());
             }
         }
-        self.item_transform_scrub(ui, selected, row, arrows, mode, current);
         let response = ui.put(
             text_rect,
             TextEdit::singleline(self.item_fields.entry(key.clone()).or_default())
@@ -828,6 +827,10 @@ impl Operandi {
                 .text_color(palette::field_text()),
         );
         self.note_item_field(&key, &response);
+        // Dragging the value itself scrubs too; a still click types.
+        let shown = self.item_fields.get(&key).cloned().unwrap_or_default();
+        let body = crate::scrub::body(ui, &response, &shown);
+        self.item_transform_scrub(ui, selected, row, (arrows, body.as_ref()), mode, current);
         crate::numeric_tab::register(
             ui,
             &response,
@@ -860,13 +863,14 @@ impl Operandi {
         ui: &mut Ui,
         selected: &[operandi_core::Item],
         row: TransformRow,
-        arrows: Rect,
+        (arrows, body): (Rect, Option<&Response>),
         mode: crate::link_mode::LinkMode,
         current: f64,
     ) {
         let TransformRow { prefix, axis, .. } = row;
         let key = row.key();
         let drag = crate::scrub::handle(ui, arrows, &format!("item-{key}"), false);
+        let drag = crate::scrub::driver(drag, body);
         self.field_rects
             .insert(format!("item-{key}-arrows"), arrows);
         let start_id = Id::new(("item-scrub-start", &key));
