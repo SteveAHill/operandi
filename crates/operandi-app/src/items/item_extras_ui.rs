@@ -539,83 +539,97 @@ impl Operandi {
             max: f64,
         }
         let key = egui::Id::new("add-user-channel-draft");
-        ui.menu_button("Add User Channel...", |ui| {
-            let mut d: Draft = ui.data_mut(|m| m.get_temp(key).unwrap_or_default());
-            let r = ui.add(TextEdit::singleline(&mut d.username).hint_text("Username (optional)"));
-            self.text_editors.insert(r.id);
-            crate::numeric_tab::register(ui, &r, Some(&d.username));
-            let r = ui.add(TextEdit::singleline(&mut d.name).hint_text("Channel Name"));
-            self.text_editors.insert(r.id);
-            crate::numeric_tab::register(ui, &r, Some(&d.name));
-            egui::ComboBox::from_id_salt("add-channel-type")
-                .selected_text(d.kind.label())
-                .show_ui(ui, |ui| {
-                    for k in ChannelType::ALL {
-                        ui.selectable_value(&mut d.kind, k, k.label());
+        // #1103: the form stays open while it is filled in (it closed on
+        // every click inside it); only Add or a click outside closes it.
+        let keep_open = egui::containers::menu::MenuConfig::new()
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        egui::containers::menu::MenuButton::new("Add User Channel...")
+            .config(keep_open)
+            .ui(ui, |ui| {
+                let mut d: Draft = ui.data_mut(|m| m.get_temp(key).unwrap_or_default());
+                let r =
+                    ui.add(TextEdit::singleline(&mut d.username).hint_text("Username (optional)"));
+                self.text_editors.insert(r.id);
+                crate::numeric_tab::register(ui, &r, Some(&d.username));
+                let r = ui.add(TextEdit::singleline(&mut d.name).hint_text("Channel Name"));
+                self.text_editors.insert(r.id);
+                crate::numeric_tab::register(ui, &r, Some(&d.name));
+                egui::ComboBox::from_id_salt("add-channel-type")
+                    .selected_text(d.kind.label())
+                    .show_ui(ui, |ui| {
+                        for k in ChannelType::ALL {
+                            ui.selectable_value(&mut d.kind, k, k.label());
+                        }
+                    });
+                match d.kind {
+                    ChannelType::Boolean => {
+                        ui.checkbox(&mut d.boolean, "Default Value");
                     }
-                });
-            match d.kind {
-                ChannelType::Boolean => {
-                    ui.checkbox(&mut d.boolean, "Default Value");
-                }
-                ChannelType::String => {
-                    let r = ui.add(TextEdit::singleline(&mut d.text).hint_text("Default Value"));
-                    self.text_editors.insert(r.id);
-                    crate::numeric_tab::register(ui, &r, Some(&d.text));
-                }
-                ChannelType::Divider => {}
-                _ => {
-                    ui.horizontal(|ui| {
-                        ui.label("Default Value");
-                        ui.add(crate::numeric_tab::DragValue::new(&mut d.number).speed(0.1));
-                    });
-                    ui.horizontal(|ui| {
-                        ui.checkbox(&mut d.use_min, "Use Minimum Value");
-                        ui.gated(
-                            crate::unavailable::unless(d.use_min, "Tick Use Minimum Value first"),
-                            crate::numeric_tab::DragValue::new(&mut d.min).speed(0.1),
-                        );
-                    });
-                    ui.horizontal(|ui| {
-                        ui.checkbox(&mut d.use_max, "Use Maximum Value");
-                        ui.gated(
-                            crate::unavailable::unless(d.use_max, "Tick Use Maximum Value first"),
-                            crate::numeric_tab::DragValue::new(&mut d.max).speed(0.1),
-                        );
-                    });
-                }
-            }
-            let value = match d.kind {
-                ChannelType::Boolean => ChannelValue::Bool(d.boolean),
-                ChannelType::String => ChannelValue::Text(d.text.clone()),
-                ChannelType::Divider => ChannelValue::None,
-                // Shown units: percent and degrees typed as shown.
-                ChannelType::Percent => ChannelValue::Number(d.number / 100.0),
-                ChannelType::Angle => ChannelValue::Number(d.number.to_radians()),
-                _ => ChannelValue::Number(d.number),
-            };
-            let channel = UserChannel::new(
-                &d.name,
-                &d.username,
-                d.kind,
-                value,
-                d.use_min.then_some(d.min),
-                d.use_max.then_some(d.max),
-            );
-            ui.data_mut(|m| m.insert_temp(key, d.clone()));
-            match channel {
-                Ok(ch) => {
-                    if ui.button("Add").clicked() {
-                        self.run_extra(ExtraEdit::AddChannel(ch));
-                        ui.data_mut(|m| m.remove::<Draft>(key));
-                        ui.close();
+                    ChannelType::String => {
+                        let r =
+                            ui.add(TextEdit::singleline(&mut d.text).hint_text("Default Value"));
+                        self.text_editors.insert(r.id);
+                        crate::numeric_tab::register(ui, &r, Some(&d.text));
+                    }
+                    ChannelType::Divider => {}
+                    _ => {
+                        ui.horizontal(|ui| {
+                            ui.label("Default Value");
+                            ui.add(crate::numeric_tab::DragValue::new(&mut d.number).speed(0.1));
+                        });
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut d.use_min, "Use Minimum Value");
+                            ui.gated(
+                                crate::unavailable::unless(
+                                    d.use_min,
+                                    "Tick Use Minimum Value first",
+                                ),
+                                crate::numeric_tab::DragValue::new(&mut d.min).speed(0.1),
+                            );
+                        });
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut d.use_max, "Use Maximum Value");
+                            ui.gated(
+                                crate::unavailable::unless(
+                                    d.use_max,
+                                    "Tick Use Maximum Value first",
+                                ),
+                                crate::numeric_tab::DragValue::new(&mut d.max).speed(0.1),
+                            );
+                        });
                     }
                 }
-                Err(e) => {
-                    ui.gated(Some(&*e), Button::new("Add"));
+                let value = match d.kind {
+                    ChannelType::Boolean => ChannelValue::Bool(d.boolean),
+                    ChannelType::String => ChannelValue::Text(d.text.clone()),
+                    ChannelType::Divider => ChannelValue::None,
+                    // Shown units: percent and degrees typed as shown.
+                    ChannelType::Percent => ChannelValue::Number(d.number / 100.0),
+                    ChannelType::Angle => ChannelValue::Number(d.number.to_radians()),
+                    _ => ChannelValue::Number(d.number),
+                };
+                let channel = UserChannel::new(
+                    &d.name,
+                    &d.username,
+                    d.kind,
+                    value,
+                    d.use_min.then_some(d.min),
+                    d.use_max.then_some(d.max),
+                );
+                ui.data_mut(|m| m.insert_temp(key, d.clone()));
+                match channel {
+                    Ok(ch) => {
+                        if ui.button("Add").clicked() {
+                            self.run_extra(ExtraEdit::AddChannel(ch));
+                            ui.data_mut(|m| m.remove::<Draft>(key));
+                            ui.close();
+                        }
+                    }
+                    Err(e) => {
+                        ui.gated(Some(&*e), Button::new("Add"));
+                    }
                 }
-            }
-        });
+            });
     }
 
     /// CP-T01..03: the Tags tab.

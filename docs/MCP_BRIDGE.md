@@ -982,6 +982,9 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `min` (number): Minimum.
   - `max` (number): Maximum.
   - `default` (number): Default value.
+  - `type` (string): New value type for a number channel (CHL-76); it keeps its name and place.
+  - `removeMin` (boolean): Remove the minimum (CHL-75).
+  - `removeMax` (boolean): Remove the maximum (CHL-75).
 - **`operandi.rig.userChannelRemove`** — Delete a user channel, its keys and every link using it, one undo step (the status line says how many links went).
   - `item` (integer): Item id (default the active item).
   - `name` (string, required): Channel name.

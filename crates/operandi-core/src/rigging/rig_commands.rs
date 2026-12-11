@@ -828,6 +828,7 @@ fn rig_user_channel_add(e: &mut Editor, a: &Args) -> Out {
         .unwrap_or("scalar")
         .to_ascii_lowercase();
     rig::mode_components(&mode).ok_or_else(|| format!("Unknown mode {mode}"))?;
+    check_colour_mode(ty, &mode)?;
     let channel = rig::UserChannel {
         item,
         name: name.clone(),
@@ -871,6 +872,23 @@ fn rig_user_channel_add(e: &mut Editor, a: &Args) -> Out {
     Ok(None)
 }
 
+/// CHL-73: the colour modes hold colour values, so only Float has them.
+fn check_colour_mode(ty: rig::UserType, mode: &str) -> Result<(), String> {
+    if matches!(mode, "rgb" | "rgba") && ty != rig::UserType::Float {
+        return Err("The RGB and RGBA modes only work with the float type".into());
+    }
+    Ok(())
+}
+
+/// CHL-76: only a number channel can change to another number type, and
+/// a colour channel stays a float.
+fn check_retype(u: &rig::UserChannel, ty: rig::UserType) -> Result<(), String> {
+    if !u.ty.numeric() || !ty.numeric() {
+        return Err("Only a number channel can change to another number type".into());
+    }
+    check_colour_mode(ty, &u.mode)
+}
+
 /// `operandi.rig.userChannelEdit`.
 fn rig_user_channel_edit(e: &mut Editor, a: &Args) -> Out {
     let item = id(a, "item")?
@@ -888,11 +906,32 @@ fn rig_user_channel_edit(e: &mut Editor, a: &Args) -> Out {
     let rename = text_arg(a, "rename")?.map(str::to_owned);
     let display = text_arg(a, "display")?.map(str::to_owned);
     let (min, max, default) = (number(a, "min")?, number(a, "max")?, number(a, "default")?);
+    let (remove_min, remove_max) = (
+        flag(a, "removeMin")?.unwrap_or(false),
+        flag(a, "removeMax")?.unwrap_or(false),
+    );
+    let new_type = match text_arg(a, "type")? {
+        None => None,
+        Some(t) => Some(rig::UserType::parse(t).ok_or_else(|| format!("Unknown type {t}"))?),
+    };
+    if let Some(ty) = new_type {
+        check_retype(&e.scene.animation.rig.user[index], ty)?;
+    }
     e.anim_step("Edit User Channel", |e| {
         let old_names = e.scene.animation.rig.user[index].channel_names();
         let u = &mut e.scene.animation.rig.user[index];
         if let Some(d) = display {
             u.display = d;
+        }
+        // CHL-76: the channel keeps its name and its place in the list.
+        if let Some(ty) = new_type {
+            u.ty = ty;
+        }
+        if remove_min {
+            u.min = None;
+        }
+        if remove_max {
+            u.max = None;
         }
         if min.is_some() {
             u.min = min;

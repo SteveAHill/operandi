@@ -113,6 +113,9 @@ pub(crate) enum RowFor {
     /// One channel; merged, the same channel of every listed item that
     /// has it (the first item's first).
     Channel(Vec<ChannelKey>),
+    /// The greyed "(add user channel)" row at the end of an item's node
+    /// (CHL-25, channels_list_user.rs).
+    AddUser(u64),
 }
 
 /// The panel's view state (not scene data, not undone).
@@ -126,6 +129,8 @@ pub(crate) struct ChannelsList {
     pub(crate) options: ViewOptions,
     /// CHL-11: the items a locked list keeps showing.
     pub(crate) locked: Option<Vec<u64>>,
+    /// The open Create / Edit / Change Type dialog (channels_list_user.rs).
+    pub(crate) user_dialog: Option<crate::anim::channels_list_user::UserDialog>,
 }
 
 /// The transform node groups, in order, with their titles (CHL-21).
@@ -147,6 +152,10 @@ pub(crate) fn listed_channels(scene: &operandi_core::Scene, id: u64) -> Vec<Stri
             out.push(c.name.to_string());
         }
     }
+    // String and Divider user channels (CHL-74, channels_list_user.rs).
+    out.extend(crate::anim::channels_list_user::text_user_channels(
+        scene, id,
+    ));
     out
 }
 
@@ -326,6 +335,7 @@ pub(crate) fn build_rows(
                 out.channel(keys, 1);
             }
         }
+        out.add_user_row(id, 1);
     }
     (out.rows, out.what)
 }
@@ -358,6 +368,24 @@ impl Rows<'_> {
         row.tip = Some("Click to select all of these channels".into());
         self.rows.push(row);
         self.what.push(what);
+    }
+
+    /// CHL-25: the greyed row that opens Create User Channel.
+    fn add_user_row(&mut self, item: u64, depth: usize) {
+        let mut row = TreeRow::new(
+            self.what.len() as u32,
+            depth,
+            crate::anim::channels_list_user::ADD_ROW_LABEL.to_string(),
+            self.columns,
+        );
+        row.style = NameStyle {
+            dimmed: true,
+            ..Default::default()
+        };
+        row.tip = Some("Click to add a channel of your own to this item".into());
+        row.fixed = true;
+        self.rows.push(row);
+        self.what.push(RowFor::AddUser(item));
     }
 
     fn channel(&mut self, keys: Vec<ChannelKey>, depth: usize) {
@@ -684,6 +712,7 @@ impl Operandi {
         let events = tree_list::show(ui, &spec, &mut state, &rows, &mut hooks, &mut editors);
         let mut lines = hooks.lines;
         self.text_editors = editors;
+        self.channels_list_user_dialog(ui.ctx());
         self.channels_list.tree = state;
         for event in events {
             lines.extend(self.channels_list_event(event));
@@ -729,6 +758,11 @@ impl Operandi {
                 .channels_list_range(key)
                 .unwrap_or_else(|| ks.iter().map(ChannelKey::text).collect()),
             Some(RowFor::Channel(ks)) => ks.iter().map(ChannelKey::text).collect(),
+            Some(RowFor::AddUser(item)) => {
+                let item = *item;
+                self.channels_list.open_create(item);
+                return Vec::new();
+            }
             Some(_) => channels_under(rows, key as usize),
             None => Vec::new(),
         };

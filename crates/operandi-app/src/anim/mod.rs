@@ -17,6 +17,9 @@ pub(crate) mod channel_row;
 pub(crate) mod channels_list_ui;
 #[cfg(test)]
 pub(crate) mod channels_list_ui_tests;
+pub(crate) mod channels_list_user;
+#[cfg(test)]
+pub(crate) mod channels_list_user_tests;
 pub(crate) mod clip_picker;
 pub(crate) mod physics_cache_bar;
 pub(crate) mod playback_clock;

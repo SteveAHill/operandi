@@ -74,7 +74,8 @@ fn lists_the_selected_items_channels_transforms_first() {
     assert_eq!(rows[0], RowFor::Item(id));
     assert_eq!(rows[1], RowFor::Transform(id, "pos"));
     assert_eq!(rows[2], RowFor::Channel(vec![ChannelKey::new(id, "pos.X")]));
-    assert_eq!(rows.len(), names.len() + 4);
+    // ... and the "(add user channel)" row (CHL-25).
+    assert_eq!(rows.len(), names.len() + 5);
     assert_eq!(
         crate::anim::channels_list_ui::display_name(&a.editor.scene, &ChannelKey::new(id, "rot.Y")),
         "Rotation Y"
@@ -133,7 +134,7 @@ fn clicking_names_selects_channels_with_no_undo_step() {
     }
     assert_eq!(
         a.editor.anim.selected_channels.len(),
-        a.channels_list.rows.len() - 4
+        a.channels_list.rows.len() - 5
     );
 }
 

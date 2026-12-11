@@ -311,6 +311,9 @@ pub(super) const COMMANDS: &[Entry] = &[
             jopt("min", "number", "Minimum."),
             jopt("max", "number", "Maximum."),
             jopt("default", "number", "Default value."),
+            jopt("type", "string", "New value type for a number channel (CHL-76); it keeps its name and place."),
+            jopt("removeMin", "boolean", "Remove the minimum (CHL-75)."),
+            jopt("removeMax", "boolean", "Remove the maximum (CHL-75)."),
         ],
             crate::rig_commands::run,
         )

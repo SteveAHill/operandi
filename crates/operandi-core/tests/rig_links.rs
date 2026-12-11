@@ -248,3 +248,76 @@ fn link_loops_are_refused() {
     e.scene.item_mut(b).unwrap().transform.translation.y = 7.;
     assert!((shown(&e, c, "pos.Z") - 7.).abs() < 1e-9);
 }
+
+/// CHL-73, 75, 76, 78: the Channels panel's user channel edits.
+#[test]
+fn chl_user_channel_retype_range_removal_and_colour_rule() {
+    let mut e = Editor::default();
+    let a = item(&mut e);
+    ok(
+        &mut e,
+        &format!("operandi.rig.userChannelAdd item:{a} name:spin type:angle min:-10 max:10"),
+    );
+    ok(
+        &mut e,
+        &format!("operandi.rig.userChannelAdd item:{a} name:note type:string"),
+    );
+    // CHL-73: RGB only with a float.
+    assert!(
+        line(
+            &mut e,
+            &format!("operandi.rig.userChannelAdd item:{a} name:tint type:angle mode:rgb")
+        )
+        .is_err()
+    );
+    ok(
+        &mut e,
+        &format!("operandi.rig.userChannelAdd item:{a} name:tint type:float mode:rgb"),
+    );
+    let place = |e: &Editor| {
+        e.scene
+            .animation
+            .rig
+            .user
+            .iter()
+            .map(|u| u.name.clone())
+            .collect::<Vec<_>>()
+    };
+    let before = place(&e);
+    // CHL-76: retype keeps name and place, in one undo step.
+    let steps = e.history.undo.len();
+    ok(
+        &mut e,
+        &format!("operandi.rig.userChannelEdit item:{a} name:spin type:distance"),
+    );
+    assert_eq!(e.history.undo.len(), steps + 1);
+    assert_eq!(place(&e), before);
+    assert_eq!(e.scene.animation.rig.user[0].ty, rig::UserType::Distance);
+    // Strings can't change, colours stay floats.
+    assert!(
+        line(
+            &mut e,
+            &format!("operandi.rig.userChannelEdit item:{a} name:note type:float")
+        )
+        .is_err()
+    );
+    assert!(
+        line(
+            &mut e,
+            &format!("operandi.rig.userChannelEdit item:{a} name:tint type:angle")
+        )
+        .is_err()
+    );
+    // CHL-75: remove the minimum, then undo brings it back.
+    ok(
+        &mut e,
+        &format!("operandi.rig.userChannelEdit item:{a} name:spin removeMin:true"),
+    );
+    assert_eq!(e.scene.animation.rig.user[0].min, None);
+    assert_eq!(e.scene.animation.rig.user[0].max, Some(10.));
+    e.dispatch(Command::Undo).unwrap();
+    assert_eq!(e.scene.animation.rig.user[0].min, Some(-10.));
+    // Saved and reopened.
+    let back = persistence::decode(&persistence::encode(&e.scene).unwrap()).unwrap();
+    assert_eq!(back.animation.rig, e.scene.animation.rig);
+}
