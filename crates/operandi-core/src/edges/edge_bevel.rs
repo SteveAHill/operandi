@@ -326,8 +326,9 @@ pub fn edge_bevel_with(
         ..settings.clone()
     };
     let bevelled = crate::edge_bevel_junctions::general(mesh, &selected, &plain, weights, what)?;
-    // The polygons beside the bevelled edges get the rows (the bevel keeps
-    // their slots); the polygons at the strips' ends don't.
+    // The polygons beside the bevelled edges (the bevel keeps their slots)
+    // follow the strip's side; the polygons at the strips' ends get one
+    // straight edge across (EBM-01).
     let beside: BTreeSet<usize> = (0..mesh.faces.len())
         .filter(|&f| {
             let v = &mesh.faces[f].vertices;
@@ -337,12 +338,19 @@ pub fn edge_bevel_with(
     add_support_edges(bevelled, &beside, support, what)
 }
 
-/// Support Edges on a finished bevel: in each polygon `beside` a bevelled
-/// edge, next to each side of a strip (a strip edge on it), a row of
-/// edges `support` further along that polygon's side edges, cut through
-/// the shared slice engine so every polygon on those side edges takes the
-/// new points and corner data follows. A side edge too short for the
-/// distance gets no row there.
+/// Support Edges on a finished bevel: in each polygon next to a strip (a
+/// strip edge on it), a row of edges `support` further along that
+/// polygon's side edges, cut through the shared slice engine so every
+/// polygon on those side edges takes the new points and corner data
+/// follows. A side edge too short for the distance gets no row there.
+///
+/// EBM-01..05 (research 2026-12-11): the rows wrap the strips' ends too,
+/// one closed ring around the bevelled area. A polygon `beside` a
+/// bevelled edge follows the strip's outline (turning each corner of it);
+/// a polygon at a strip's end gets one straight edge between the two side
+/// rows' points, so the band between the bevel's end and that edge is one
+/// flat polygon (EBM-03: a quad at Segments 1, a pentagon at Round Level
+/// 1).
 fn add_support_edges(
     bevel: EdgeBevelResult,
     beside: &BTreeSet<usize>,
@@ -374,9 +382,10 @@ fn add_support_edges(
     let mut inner: Vec<InnerPoint> = Vec::new();
     let mut chords: Vec<Chord> = Vec::new();
     for (f, &strip_polygon) in is_strip.iter().enumerate() {
-        if strip_polygon || mesh.is_polyline(f) || !beside.contains(&f) {
+        if strip_polygon || mesh.is_polyline(f) {
             continue;
         }
+        let follows_outline = beside.contains(&f);
         let v = &mesh.faces[f].vertices;
         let n = v.len();
         // Which of the polygon's sides lie on a strip (side i runs from
@@ -407,7 +416,7 @@ fn add_support_edges(
             };
             let mut through = Vec::new();
             let mut i = first;
-            while i != last {
+            while follows_outline && i != last {
                 let corner = (i + 1) % n;
                 let (c, back, ahead) = (v[corner], v[i], v[(corner + 1) % n]);
                 inner.push(InnerPoint {
