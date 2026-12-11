@@ -236,7 +236,7 @@ and put `development/python/python` on PATH for the development run.
 
 To build without Python at all, leave out the default features and name
 the ones you want, for example
-`cargo run --locked -p operandi-app --no-default-features --features painting,physics`.
+`cargo run --locked -p operandi-app --no-default-features --features physics`.
 
 ### Rigid-body physics (on by default)
 
