@@ -144,13 +144,6 @@ pub(super) fn value(r: &mut Reader<'_>, kind: u16, c: &mut Control<'_>) -> Resul
 /// mesh item; each such layer then imports as a mesh of its own.
 pub(super) fn read(chunks: &[Chunk<'_>], c: &mut Control<'_>, preset: bool) -> Result<Candidate> {
     let (layers, items, mut extras, mut report) = gather(chunks, c)?;
-        for i in items
-            .values()
-            .filter(|i| matches!(i.kind.as_str(), "defaultShader" | "light" | "mask"))
-        {
-            eprintln!("PROBE {} {} {:?}", i.kind, i.name, i.channels);
-        }
-    }
     let shaders = if preset {
         None
     } else {
