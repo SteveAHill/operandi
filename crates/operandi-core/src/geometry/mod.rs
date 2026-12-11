@@ -13,6 +13,7 @@ pub mod mesh_slot;
 pub mod normal_rows;
 pub mod packed_mesh;
 pub mod polygon_kind;
+pub mod polygon_maths;
 pub mod shared;
 pub(crate) mod slice_cut;
 pub mod topology;

@@ -25,6 +25,8 @@ possible.
   meshes, in memory and in scene files. `packed_mesh/builder.rs`
   (`PackedBuilder`) builds a packed mesh directly, for importers.
 - `slice_cut.rs`: the shared cutting engine of the Slice tools.
+- `polygon_maths.rs`: polygon normal sums (Newell and cross sum), signed
+  area and the ray-triangle test. Use these instead of a local copy.
 - `heat_geodesic.rs`, `fxhash.rs`, `topology.rs`: helpers.
 
 ## Testing

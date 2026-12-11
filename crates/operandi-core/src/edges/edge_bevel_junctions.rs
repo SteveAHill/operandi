@@ -925,16 +925,8 @@ fn collapse_rounds(
 }
 
 fn newell(mesh: &Mesh, face: usize) -> DVec3 {
-    let r = &mesh.faces[face].vertices;
-    let mut n = DVec3::ZERO;
-    for i in 0..r.len() {
-        let (a, b) = (
-            mesh.vertices[r[i] as usize],
-            mesh.vertices[r[(i + 1) % r.len()] as usize],
-        );
-        n += a.cross(b);
-    }
-    n.normalize_or_zero()
+    crate::geometry::polygon_maths::cross_sum_indexed(&mesh.vertices, &mesh.faces[face].vertices)
+        .normalize_or_zero()
 }
 
 pub(crate) fn general(
