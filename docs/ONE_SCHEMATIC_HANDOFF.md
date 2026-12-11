@@ -20,14 +20,13 @@ material's nodes and back out again, like going into a folder. The old
 windows go away, but every menu item and shortcut that opened them still
 works and lands in the right place.
 
-Nothing about what the editors *do* changes in this job: same commands,
-same undo, same saved files. It is a rebuild of the window, not new
-features. Connecting anything to anything (a later stage of the node-graph
-roadmap) is **not** part of this job.
+The canvas port (steps 1-4) preserves editor behaviour. The unified
+window keeps the same commands, undo and saved files, and adds shared
+navigation and marquee selection. Connections between graph levels
+belong to a later stage of the node-graph roadmap.
 
-Size: roughly 2-3 agent-days, in about nine small pull requests. You need
-to answer the questions at the end before step 5 (the window itself); the
-first four steps can start now.
+Size: roughly 2-3 agent-days, in about nine small pull requests. Section 7
+records the decisions for step 5 (the window itself) and the open questions.
 
 This is post-freeze work that the maintainer chose to start early
 (2026-12-06). It doesn't wait for the freeze to lift.
@@ -36,7 +35,7 @@ This is post-freeze work that the maintainer chose to start early
 
 ## 1. Goal
 
-One dockable panel kind, working name **Schematic** (see Q1), that shows
+One dockable panel kind, **Schematic** (see Q1), that shows
 three *levels* of graph through one shared canvas:
 
 | Level | What it shows | Today's editor |
@@ -182,7 +181,8 @@ Scene level (Schematic)
    (Shift = selected only), Arrange.
 7. Delete takes a node off the page, never out of the scene.
 8. Pan and zoom remembered per page for the session; navigation follows
-   the user's navigation preset (until Q2 says otherwise).
+   the user's navigation preset during the canvas port (steps 1-4). The
+   unified navigation comes later (see Q2).
 9. Still hidden when animation is switched off (`OPERANDI_ANIMATION=0`).
 
 Material level (Node View board)
@@ -224,8 +224,8 @@ It knows nothing about rigs or materials:
   delete pressed, right-click at a point, double-click a box, fit).
 - Owns: page-to-screen transform, fit, zoom about the pointer, box and
   port layout from the existing `Metrics` sizes, bezier wires, port and
-  wire hit tests, drag state machine, navigation (both of today's styles
-  behind a setting until Q2 is answered).
+  wire hit tests, drag state machine, and support for both existing
+  navigation styles during the canvas port (see Q2).
 - Unit tests on the plain parts: transform round trip, fit, hit tests,
   drag sequences turning into the right events. No UI changes yet; the
   module is unused at the end of this step apart from its tests.
