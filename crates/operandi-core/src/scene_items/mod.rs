@@ -45,6 +45,7 @@ pub mod static_mesh;
 pub mod statistics;
 pub mod statistics_edit;
 pub mod transform_stack;
+pub mod transform_stack_commands;
 pub mod usd_origin;
 pub mod vdb_write;
 pub mod volume;
