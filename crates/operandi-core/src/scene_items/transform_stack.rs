@@ -153,6 +153,18 @@ impl TransformStack {
         })
     }
 
+    /// Every added entry's channel names, in stack order.
+    pub fn extra_channel_names(&self) -> Vec<String> {
+        self.slots
+            .iter()
+            .filter_map(|s| match s {
+                StackSlot::Extra(e) => Some(e.channel_names()),
+                StackSlot::Primary(_) => None,
+            })
+            .flatten()
+            .collect()
+    }
+
     pub fn entry_by_id_mut(&mut self, id: u32) -> Option<&mut StackEntry> {
         self.slots.iter_mut().find_map(|s| match s {
             StackSlot::Extra(e) if e.id == id => Some(e),

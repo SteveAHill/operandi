@@ -738,11 +738,7 @@ pub fn keyable_channels(scene: &Scene, id: u64) -> Vec<String> {
         out.extend(TRANSFORM_CHANNELS.iter().map(|s| s.to_string()));
         // Added transform entries, in stack order (ITS-50).
         if let Some(stack) = &item.transform_stack {
-            for slot in &stack.slots {
-                if let crate::transform_stack::StackSlot::Extra(e) = slot {
-                    out.extend(e.channel_names());
-                }
-            }
+            out.extend(stack.extra_channel_names());
         }
     }
     for c in channels::TABLES.iter().flat_map(|t| t.iter()) {
