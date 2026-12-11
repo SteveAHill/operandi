@@ -497,3 +497,53 @@ fn graph_model_has_a_box_per_node_and_a_wire_per_resolvable_link() {
         "no wire for the Ghost link"
     );
 }
+
+#[test]
+fn zoom_during_pan_keeps_grabbed_point_under_cursor() {
+    let g = graph();
+    for (kind, zoom_event) in [
+        (
+            "wheel",
+            Event::MouseWheel {
+                unit: MouseWheelUnit::Line,
+                delta: vec2(0., 3.),
+                modifiers: Modifiers::NONE,
+            },
+        ),
+        (
+            "trackpad scroll",
+            Event::MouseWheel {
+                unit: MouseWheelUnit::Point,
+                delta: vec2(0., 80.),
+                modifiers: Modifiers::NONE,
+            },
+        ),
+        ("trackpad pinch", Event::Zoom(1.2)),
+    ] {
+        let ctx = Context::default();
+        let mut w = framed(vec2(450., 120.));
+        let pressed = ON_SHADER;
+        let before = pressed + vec2(20., 5.);
+        let delta = vec2(48., -36.);
+        let after = before + delta;
+        frame(&ctx, &g, &mut w, vec![Event::PointerMoved(pressed)]);
+        frame(
+            &ctx,
+            &g,
+            &mut w,
+            vec![button(pressed, PointerButton::Primary, true)],
+        );
+        frame(&ctx, &g, &mut w, vec![Event::PointerMoved(before)]);
+        let page_point = (before.to_vec2() - w.pan) / w.zoom;
+        let prior_zoom = w.zoom;
+        frame(
+            &ctx,
+            &g,
+            &mut w,
+            vec![Event::PointerMoved(after), zoom_event],
+        );
+        let drift = page_point * w.zoom + w.pan - after.to_vec2();
+        assert!(w.zoom > prior_zoom, "{kind} zooms");
+        assert_near(drift, Vec2::ZERO, kind);
+    }
+}

@@ -189,13 +189,18 @@ impl CanvasState {
         if f.escape && cx.style.escape_cancels {
             events.extend(self.cancel(view, CancelReason::Escape));
         }
-        wheel_zoom(view, cx, f);
+        if !cx.style.wheel_zoom_after_drag {
+            wheel_zoom(view, cx, f);
+        }
         if let (Some(button), Some(origin), true) = (f.drag_started, f.press_origin, self.is_idle())
         {
             events.extend(self.start(view, cx, f, button, origin));
         }
         if f.dragging || f.drag_stopped {
             events.extend(self.update(view, cx, f));
+        }
+        if cx.style.wheel_zoom_after_drag {
+            wheel_zoom(view, cx, f);
         }
         if f.drag_stopped {
             events.extend(self.finish(view, cx));

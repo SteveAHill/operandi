@@ -221,6 +221,8 @@ pub(crate) fn graph_style() -> CanvasStyle {
     let mut style = CanvasStyle {
         // `screen = page * zoom + pan`: the pan includes the panel's place.
         anchor: PanAnchor::Screen,
+        // Preserve NM-15 navigation when the drag and zoom share a frame.
+        wheel_zoom_after_drag: true,
         ..CanvasStyle::default()
     };
     let p = &mut style.paint;

@@ -199,6 +199,9 @@ pub(crate) struct PaintStyle {
 pub(crate) struct CanvasStyle {
     /// Wheel, pinch and drag zoom stay inside these.
     pub zoom: ZoomLimits,
+    /// Apply wheel and pinch after the drag update so a simultaneous pan
+    /// keeps the grabbed page point under the cursor.
+    pub wheel_zoom_after_drag: bool,
     pub fit: FitStyle,
     pub anchor: PanAnchor,
     pub input_hit: HitRadius,
@@ -266,6 +269,7 @@ impl Default for CanvasStyle {
     fn default() -> Self {
         Self {
             zoom: ZOOM_LIMITS,
+            wheel_zoom_after_drag: false,
             fit: FIT,
             anchor: PanAnchor::Panel { inset: [0., 0.] },
             input_hit: HitRadius::Screen(PORT_HIT),
