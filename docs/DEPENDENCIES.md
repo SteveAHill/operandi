@@ -789,7 +789,7 @@ file. No ArtCraft names or logos are used.
   `interchange/threemf.rs` (structure of craft-libs `crates/mesh/src/threemf.rs`).
 - `operandi-paint/src/tile.rs` (copy-on-write 64 × 64 image tiles: the
   shared tile table, shared tiles, unallocated tiles reading zero), from
-  `parked/texture-painting/texel/src/tile.rs`, made generic over the sample
+  TextureCraft's `crates/texel/src/tile.rs` (commit 9c1b9cbc), made generic over the sample
   type and channel count (painting speed pass, 2026-11-27).
 - `operandi-core/src/anim/time_tick.rs` (exact time: `Tick`, `FrameRate`), from
   craft-libs `crates/time/src/lib.rs` at 42bb9d35, cut to the Tick and
@@ -799,9 +799,11 @@ file. No ArtCraft names or logos are used.
 - New direct core dependencies, already in the tree: `flate2` 1.1
   (MIT OR Apache-2.0) and `crc32fast` 1.5 (MIT OR Apache-2.0) for 3MF's ZIP
   packages, `png` 0.18 (MIT OR Apache-2.0) for bake output and padding.
-- `parked/texture-painting/` holds TextureCraft's `paint`, `texel` and
-  `compose` crates unchanged with their LICENSE-MIT, LICENSE-APACHE and
-  NOTICE. They are not built or linked (see its README).
+- TextureCraft's `paint`, `texel` and `compose` crates (commit 9c1b9cbc,
+  MIT OR Apache-2.0) were kept unbuilt in `parked/texture-painting/` until
+  2026-12-11, when the folder was removed: the pieces Operandi uses are
+  adapted into the files listed above, each crediting its source. The old
+  copy is in git history.
 
 ## Blender sculpt brush maths (2026-11-11)
 
@@ -1218,9 +1220,9 @@ Only builds with the app's `painting` feature link these; default
   `core_detect` 1.0.0 and `multiversion_no_op` 1.0.0 are in Cargo.lock as
   optional dependencies of `encoding_rs` that aren't built.
   `thiserror` 2 and `flate2` were already in the build.
-- `parked/texture-painting/` is still parked: stage 1 has no brushes, so
-  nothing from it was taken yet (`bake/padding.rs`, already adapted from
-  its `dilate.rs`, does Expand UV Seams).
+- Stage 1 took nothing from TextureCraft's painting engine
+  (`bake/padding.rs`, already adapted from its `dilate.rs`, does Expand UV
+  Seams).
 
 Painting stage 4: `paint_tips.rs` adapts TextureCraft's `pcg3d` hash
 (`crates/texel/src/noise.rs` at 9c1b9cbc, MIT OR Apache-2.0, credited at the

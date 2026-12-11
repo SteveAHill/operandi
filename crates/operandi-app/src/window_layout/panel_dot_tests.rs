@@ -3364,3 +3364,49 @@ fn collapsing_left_keeps_the_right_column_width_and_divider() {
     drag_raw(&mut a, &ctx, gap, gap + vec2(55., 0.), Modifiers::NONE);
     assert!((dock_leaf(&a, Pane::Items).width() - right).abs() < 3.);
 }
+
+/// #1063 (spec BP-01, BP-04): panels docked under the views form the
+/// bottom row, which collapses like the side columns; the side columns'
+/// own panels and views stacked on views never count as it.
+#[test]
+fn bottom_row_is_the_panels_docked_under_the_views() {
+    let mut tiles = egui_tiles::Tiles::default();
+    let tools = tiles.insert_pane(Pane::Toolbox);
+    let view = tiles.insert_pane(Pane::Viewport(0));
+    let under = tiles.insert_pane(Pane::DockTab(7));
+    let middle = tiles.insert_vertical_tile(vec![view, under]);
+    let items = tiles.insert_pane(Pane::Items);
+    let props = tiles.insert_pane(Pane::Properties);
+    let right = tiles.insert_vertical_tile(vec![items, props]);
+    let root = tiles.insert_horizontal_tile(vec![tools, middle, right]);
+    let tree = egui_tiles::Tree::new("bottom-row", root, tiles);
+    assert_eq!(crate::views::bottom_row_tiles(&tree), vec![under]);
+
+    // Two views stacked: no bottom row.
+    let mut tiles = egui_tiles::Tiles::default();
+    let a = tiles.insert_pane(Pane::Viewport(0));
+    let b = tiles.insert_pane(Pane::Viewport(1));
+    let root = tiles.insert_vertical_tile(vec![a, b]);
+    let tree = egui_tiles::Tree::new("two-views", root, tiles);
+    assert!(crate::views::bottom_row_tiles(&tree).is_empty());
+}
+
+/// #1063: `operandi.bar.collapse bar:bottom` collapses and restores the
+/// bottom row, and a restart keeps the state, as for the side columns.
+#[test]
+fn bottom_row_collapse_command_and_restart() {
+    use crate::layouts_tests::{data_root, launch};
+
+    let root = data_root();
+    let ctx = Context::default();
+    let mut a = launch(&root, &ctx);
+    idle(&mut a, &ctx);
+    a.execute("operandi.bar.collapse bar:bottom on:true");
+    idle(&mut a, &ctx);
+    assert!(a.layouts.bottom_collapsed);
+    let b = launch(&root, &ctx);
+    assert!(b.layouts.bottom_collapsed);
+    a.execute("operandi.bar.collapse bar:bottom");
+    idle(&mut a, &ctx);
+    assert!(!a.layouts.bottom_collapsed);
+}

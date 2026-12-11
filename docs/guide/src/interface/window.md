@@ -276,6 +276,16 @@ of the main window.
    where it will land.
 2. Let go to dock it, or press **Esc** to cancel.
 
+### Use a bottom panel row
+
+Dock panels (for example **Schematic**, **Node View** or **Preset
+Browser**) along the bottom edge of the views to make a bottom row. It
+works like the side columns: its tabs' **+** adds more panels, you drag
+its top edge to make it taller or shorter, and a double-click on that
+edge folds the row down to a thin line at the bottom of the window.
+Double-click the line, or drag it up, to bring the row back at its old
+height. Opening a panel that lives in the row brings the row back too.
+
 ### Put the layout back
 
 **Layout > Reset Layout…** puts the layout back the way Operandi ships it.

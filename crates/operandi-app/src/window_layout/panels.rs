@@ -846,6 +846,11 @@ impl Operandi {
     }
     pub(crate) fn sidebars(&mut self, ctx: &Context) {
         if self.layouts.mixed_dock {
+            if self.layouts.bottom_collapsed
+                && !crate::views::bottom_row_tiles(&self.views.main).is_empty()
+            {
+                self.collapsed_bottom(ctx);
+            }
             if self.layouts.left_collapsed && !self.is_floating(floating::Panel::Toolbox) {
                 self.collapsed_side(ctx, collapse_line::Bar::Left);
             }
@@ -918,6 +923,21 @@ impl Operandi {
                 }
             });
     }
+    /// The collapsed bottom panel row (#1063): the side bars' line, along
+    /// the window's bottom edge. A double-click or a drag up reopens it at
+    /// its old height.
+    fn collapsed_bottom(&mut self, ctx: &Context) {
+        TopBottomPanel::bottom("bottom-row-collapsed")
+            .resizable(false)
+            .exact_height(collapse_line::SIDE_AREA)
+            .frame(Frame::NONE.fill(theme::chrome::background()))
+            .show(ctx, |ui| {
+                let (_, reopen) = collapse_line::show(ui, collapse_line::Bar::Bottom);
+                if reopen.is_some() {
+                    self.execute("operandi.bar.collapse bar:bottom on:false");
+                }
+            });
+    }
     /// The width a drag-out asked for, clamped to the bar's range; under
     /// its minimum, the old width stays.
     fn apply_side_reopen(&mut self, ctx: &Context) {
@@ -927,6 +947,8 @@ impl Operandi {
         let window = ctx.content_rect().width();
         let (id, min, max) = match bar {
             collapse_line::Bar::Left => ("tools", layout::LEFT_MIN, layout::left_max(window)),
+            // The bottom row keeps its height in the dock tree (#1063).
+            collapse_line::Bar::Top | collapse_line::Bar::Bottom => return,
             _ => (
                 "scene",
                 layout::RIGHT_MIN,
@@ -1154,7 +1176,7 @@ mod history_widget_tests {
     fn app() -> Operandi {
         let mut a = Operandi::empty();
         a.editor.scene = serde_json::from_str(include_str!(
-            "../../../../docs/i2/expectations/graphs/G0.json"
+            "../../../../fixtures/i2/expectations/graphs/G0.json"
         ))
         .unwrap();
         a.editor.synchronize_identities().unwrap();
@@ -1872,7 +1894,7 @@ mod mode_availability_tests {
         for tool in ["cone", "ellipsoid", "spike", "smooth shift", "thicken"] {
             let mut a = Operandi::empty();
             a.editor.scene = serde_json::from_str(include_str!(
-                "../../../../docs/i2/expectations/graphs/G0.json"
+                "../../../../fixtures/i2/expectations/graphs/G0.json"
             ))
             .unwrap();
             a.execute(tool);
