@@ -11484,3 +11484,24 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   item's own user channels (item extras), a separate store from the rig
   user channels the Channels panel makes; two stores for one idea is a gap
   to settle.
+
+- CHL-103 (drag, provisional): only channel rows carry a drag; an item or
+  Position/Rotation/Scale node row does not (dragging a node to bring all
+  its channels is unbuilt). A drag from an unselected row brings only that
+  row and leaves the selection as it was; a selected row brings the whole
+  selection. A faded name follows the pointer. CHL-101: the Groups list
+  already took channel drags for pass groups (RP-Q12); item-group and
+  channel-set rows take none yet.
+- CHL-50..57 (value cells, provisional): the Value column has no
+  click-pause-click; a number is one click then typing (the shared field,
+  UIC-51), because the shared field is click-to-type already. Booleans read
+  True/False as text (no checkbox). Item-link lists show every other item
+  with a filter over 8 entries; "suitable items" (CHL-56) is unknown, so
+  all are offered. Text with a double quote in it stores it as an
+  apostrophe (the command line has no escape).
+- CHL-97: no lock command exists yet; `channel_locked` in
+  channel_value_editors.rs is a stub returning false until the row-menu
+  lane lands Lock. Driven channels (CHL-98) already refuse and grey.
+- CHL-55, CHL-99: String and Divider user channels are now listed (they
+  hold no number, so they were never keyable); String sets through
+  `operandi.rig.userChannelSet text:`.

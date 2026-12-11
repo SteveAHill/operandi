@@ -338,7 +338,8 @@ pub(super) const COMMANDS: &[Entry] = &[
             &[
             jopt("item", "integer", "Item id (default the active item)."),
             jreq("name", "string", "Channel name."),
-            jreq("value", "number", "The value: percents 0–1, angles radians, true/false for a boolean."),
+            jopt("value", "number", "The value: percents 0–1, angles radians, true/false for a boolean."),
+            jopt("text", "string", "A String channel's text (instead of value)."),
         ],
             crate::rig_user_set::run,
         )
