@@ -144,6 +144,13 @@ pub(super) fn value(r: &mut Reader<'_>, kind: u16, c: &mut Control<'_>) -> Resul
 /// mesh item; each such layer then imports as a mesh of its own.
 pub(super) fn read(chunks: &[Chunk<'_>], c: &mut Control<'_>, preset: bool) -> Result<Candidate> {
     let (layers, items, mut extras, mut report) = gather(chunks, c)?;
+        for i in items
+            .values()
+            .filter(|i| matches!(i.kind.as_str(), "defaultShader" | "light" | "mask"))
+        {
+            eprintln!("PROBE {} {} {:?}", i.kind, i.name, i.channels);
+        }
+    }
     let shaders = if preset {
         None
     } else {
@@ -152,7 +159,11 @@ pub(super) fn read(chunks: &[Chunk<'_>], c: &mut Control<'_>, preset: bool) -> R
     // Render passes are planned while the file's items are at hand (the
     // scene conversion consumes them) and added once the scene exists.
     let passes = super::render_pass_import::plan(&items, &mut extras, shaders.as_ref(), c)?;
+    let frame = super::render_settings_import::frame(&items);
     let mut candidate = scene(layers, items, extras, report, c, preset)?;
+    if let (Some(frame), false) = (frame, preset) {
+        candidate.scene.render.frame = frame;
+    }
     if let Some(shaders) = shaders {
         // The tree was validated separately. Item masks name the same
         // mesh IDs as the scene conversion above.
