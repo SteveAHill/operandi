@@ -103,6 +103,10 @@ impl Operandi {
         if let Some(text) = self.fields.get(key) {
             crate::numeric_tab::register(ui, &response, Some(text));
         }
+        // Dragging the value itself scrubs too; a still click types.
+        let shown = self.fields.get(key).cloned().unwrap_or_default();
+        let body = scrub::body(ui, &response, &shown);
+        let handle = scrub::driver(handle, body.as_ref());
         if response.has_focus() {
             self.field_focus = Some(response.id);
             self.field_focus_words = false;
