@@ -15,6 +15,7 @@
 //! ([`Operandi::channels_list_run`]). A locked channel (CHL-97) or a driven
 //! one (CHL-98) is greyed and refuses edits.
 use crate::anim::channel_row::{DRIVEN, set_line};
+use crate::unavailable::Gate;
 use crate::value_display::MIXED;
 use crate::*;
 use operandi_core::animation::{self, ChannelKey};
@@ -90,10 +91,10 @@ pub(crate) fn value_kind(scene: &operandi_core::Scene, key: &ChannelKey) -> Valu
     }
 }
 
-/// Whether `key` is locked (CHL-84, 97). Provisional stub: the lock
-/// command is built in the row-menu lane; its saved state is read here.
-pub(crate) fn channel_locked(_scene: &operandi_core::Scene, _key: &ChannelKey) -> bool {
-    false
+/// Whether `key` is locked (CHL-84, 97): the scene's saved lock set, set
+/// by `operandi.channel.lock`.
+pub(crate) fn channel_locked(scene: &operandi_core::Scene, key: &ChannelKey) -> bool {
+    scene.is_channel_locked(key)
 }
 
 /// Why `key` can't be edited here (CHL-97, 98), if it can't.
@@ -275,6 +276,7 @@ fn dropdown_cell(
                         .hint_text("Filter")
                         .desired_width(f32::INFINITY),
                 );
+                crate::numeric_tab::register(ui, &edit, Some(&filter));
                 if !edit.has_focus() && filter.is_empty() {
                     edit.request_focus();
                 }
@@ -311,12 +313,17 @@ impl Operandi {
         let scene = &self.editor.scene;
         let kind = value_kind(scene, &keys[0]);
         if kind == ValueKind::Divider {
-            ui.add_enabled(false, Label::new("Divider"));
+            ui.gated(Some("A divider holds no value"), Label::new("Divider"));
             return Vec::new();
         }
         let mixed = is_mixed(scene, keys, &kind);
         let blocked = keys.iter().all(|k| refusal(scene, k).is_some());
-        let why = refusal(scene, &keys[0]);
+        // Greyed with its reason (UIC-24) only when every key refuses.
+        let gate = if blocked {
+            refusal(scene, &keys[0]).or(Some(LOCKED))
+        } else {
+            None
+        };
         let Some(shown) =
             shown_text(scene, &keys[0]).or_else(|| (kind == ValueKind::Number).then(String::new))
         else {
@@ -333,20 +340,13 @@ impl Operandi {
         let edit = match kind {
             ValueKind::Number => {
                 let first = keys[0].clone();
-                let r =
-                    ui.add_enabled_ui(!blocked, |ui| self.channel_field_edit(ui, &first, false));
-                if blocked && let Some(why) = why {
-                    r.response.on_hover_text(why);
-                }
+                let r = ui.gated_ui(gate, |ui| self.channel_field_edit(ui, &first, false));
                 r.inner.map(Edit::Number)
             }
             ValueKind::Bool => {
                 let on = shown == "True";
                 let label = if mixed { MIXED } else { &shown };
-                let mut r = ui.add_enabled(!blocked, Label::new(label).sense(Sense::click()));
-                if let (true, Some(why)) = (blocked, why) {
-                    r = r.on_disabled_hover_text(why);
-                }
+                let r = ui.gated(gate, Label::new(label).sense(Sense::click()));
                 r.clicked()
                     .then_some(Edit::Number(if on && !mixed { 0. } else { 1. }))
             }
@@ -354,7 +354,7 @@ impl Operandi {
                 let current = animation::read(&self.editor.scene, &keys[0])
                     .map(|v| v.round().max(0.) as usize);
                 let label = if mixed { MIXED } else { &shown };
-                let r = ui.add_enabled_ui(!blocked, |ui| {
+                let r = ui.gated_ui(gate, |ui| {
                     dropdown_cell(ui, id, label, &names, current.filter(|_| !mixed))
                 });
                 r.inner.map(Edit::Index)
@@ -375,13 +375,13 @@ impl Operandi {
                     .and_then(|id| others.iter().position(|(i, _)| *i == id))
                     .map_or(0, |p| p + 1);
                 let label = if mixed { MIXED } else { &shown };
-                let r = ui.add_enabled_ui(!blocked, |ui| {
+                let r = ui.gated_ui(gate, |ui| {
                     dropdown_cell(ui, id, label, &options, (!mixed).then_some(current))
                 });
                 r.inner
                     .map(|p| Edit::Item(p.checked_sub(1).map(|i| others[i].0)))
             }
-            ValueKind::Text => self.text_value_cell(ui, id, &shown, mixed, !blocked),
+            ValueKind::Text => self.text_value_cell(ui, id, &shown, mixed, gate),
             ValueKind::Divider => None,
         };
         edit.map(|e| edit_lines(&self.editor.scene, keys, &e))
@@ -396,12 +396,12 @@ impl Operandi {
         id: Id,
         shown: &str,
         mixed: bool,
-        enabled: bool,
+        gate: Option<&str>,
     ) -> Option<Edit> {
         let start = if mixed { "" } else { shown };
         let mut text: String = ui.data_mut(|d| d.get_temp(id).unwrap_or_else(|| start.to_string()));
-        let r = ui.add_enabled(
-            enabled,
+        let r = ui.gated(
+            gate,
             TextEdit::singleline(&mut text)
                 .hint_text(if mixed { MIXED } else { "" })
                 .desired_width(f32::INFINITY),

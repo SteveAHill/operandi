@@ -17,10 +17,13 @@ are in core's [`anim/`](../../../operandi-core/src/anim/README.md).
   value field.
 - `channels_list_ui.rs`: the Channels panel (spec CHL-xx), every channel
   of the selected items on the shared tree list.
+- `channels_list_menu.rs`: the Channels panel's right-click menu (CHL-80..95);
+  its user channel entries come from `channels_list_user.rs` (lane C:
+  the add row, Create / Edit / Change Type dialogs, Delete Channel).
 - `channel_value_editors.rs`: the Channels panel's Value cells per type
   (number, True/False, choice, text, item link, divider), greying of
   locked and driven rows, and `channels_list_run` (a frame's edits as one
-  undo step). `channel_locked` is a stub until the Lock command lands.
+  undo step). Locks come from `operandi.channel.lock` (core `channel_lock.rs`).
 - `channel_links_ui.rs`: Channel Links (driven and driver).
 - `clip_picker.rs`, `playblast_output.rs`, `anim_switch.rs`.
 - `playblast_alpha.rs`: transparent Playblast reads the posed 3D view's
@@ -28,7 +31,7 @@ are in core's [`anim/`](../../../operandi-core/src/anim/README.md).
 
 ## Testing
 
-`anim_ui_tests.rs`, `channel_panel_tests.rs`, `channels_list_ui_tests.rs`,
+`anim_ui_tests.rs`, `channel_panel_tests.rs`, `channels_list_ui_tests.rs`, `channels_list_menu_tests.rs`,
 `channel_value_editors_tests.rs`,
 `animated_scene_frames_tests.rs` (scrubbing a heavy imported shot). Run
 `scripts/check-fast.sh anim_ui`.

@@ -9,6 +9,8 @@ pub mod anim_edit;
 pub mod anim_graph;
 pub mod animation;
 pub mod apply_channel_preset;
+pub mod channel_lock;
+pub mod channel_menu_edits;
 pub mod channel_sets;
 pub mod channel_state;
 pub mod channels;

@@ -50,3 +50,29 @@ it as a floating palette from **Layout** > **Palettes**.
   pass group's rows in the **Groups** panel. The group's row is outlined
   while you hover; let go to add the channels.
 - **Keep a list while you select other things**: turn on **Lock**.
+
+## Right-click menu
+
+Right-click a channel's name or its **S** light. The menu acts on every
+selected channel when the one you clicked is selected, else on the one you
+clicked. An entry that can't apply is greyed, and its hover text says why.
+
+| Entry | What it does |
+|---|---|
+| **Cut**, **Copy**, **Paste** | Copy keeps the value. Cut copies, then puts the channel back to its default. Paste goes only onto the same kind of channel: an angle onto an angle, never onto a distance. |
+| **Graph Editor**, **Channel Links**, **Groups** | Open that panel as a floating palette. |
+| **Add to Current Channel Set**, **Add to Current Pass Group** | Add the channels to the current set or pass group. |
+| **Lock** / **Unlock** | A locked channel can't have its value changed (typing, Paste, Cut, Remove Value, Remove All, scripts). Keying it still works. |
+| **Add Key**, **Remove Key** | Key the channel at the current time, or take that key away. Remove Key is greyed when there is no key here. |
+| **Next Key**, **Previous Key**, **First Key**, **Last Key** | Move the current time to a key of the selected channels. |
+| **Bake** | Puts a key on every frame of the current range. |
+| **Remove Value** | Deletes all keys and leaves the channel at its **first key's** value. |
+| **Remove All** | Deletes all keys and puts the channel back to its default. |
+| **Select Input Items**, **Select Output Items** | Select the items that drive the channels, or the items they drive. |
+| **Add Channel to Schematic** | Shows the channels as ports on the Schematic. |
+
+Clicking a light only adds a key. Taking one away is **Remove Key** here.
+
+With the pointer over the panel, **S** keys the selected channels, **I**
+selects their input items and **O** their output items. You can change
+these in the Input Map.

@@ -261,7 +261,8 @@ pub mod openpbr;
 #[allow(unused_imports)]
 pub use anim::{
     anim_camera_channels, anim_commands, anim_curve, anim_edit, anim_graph, animation,
-    channel_sets, channel_state, channels, layer_channels, time_tick, transform_channel,
+    channel_lock, channel_menu_edits, channel_sets, channel_state, channels, layer_channels,
+    time_tick, transform_channel,
 };
 pub use flatten_ngons::*;
 pub use material::{Material, MaterialKind};

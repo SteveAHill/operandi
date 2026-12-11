@@ -28,7 +28,7 @@ use crate::channels::{self, ChannelType, ChannelValue, Target};
 use crate::time_tick::{FrameRate, Tick};
 use crate::{Result, Scene};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One animated scalar channel: an item and a channel name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -363,6 +363,10 @@ pub struct Animation {
     /// Phase 4: rig pieces and pivots (rig.rs; saved, native v62).
     #[serde(default, skip_serializing_if = "crate::rig::Rig::is_default")]
     pub rig: crate::rig::Rig,
+    /// CHL-84, 97: locked (read-only) channels (channel_lock.rs; saved,
+    /// native v118).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub locked: BTreeSet<ChannelKey>,
 }
 
 mod shadow_list {
@@ -1192,6 +1196,9 @@ pub struct AnimSession {
     pub selected_channels: std::collections::BTreeSet<ChannelKey>,
     /// #54: the channels last copied, by name, with their values.
     pub channel_clipboard: Vec<(String, f64)>,
+    /// CHL-80: each copied channel's kind (`channel_kind`), in order, so
+    /// Paste only goes between compatible channels.
+    pub channel_clipboard_kinds: Vec<String>,
     /// TL-41: selected keys in the track row.
     pub selected_keys: std::collections::BTreeSet<(ChannelKey, Tick)>,
     /// TL-52: selected markers.

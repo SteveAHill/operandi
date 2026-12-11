@@ -19,10 +19,10 @@
 //!   removes (CHL-64, UIC-30..32). Value uses the shared channel field
 //!   with drag-scrubbing off (CHL-58, CHL-121).
 //!
-//! Value cells live in channel_value_editors.rs.
+//! Value cells live in channel_value_editors.rs; the right-click menu is
+//! in channels_list_menu.rs (CHL-80..95).
 //!
-//! Not here yet (other files, see the spec's v1 scope CHL-120): user channel rows and dialogs, the
-//! row menu, drag and drop, Group Members (CHL-13), Show All (CHL-28: no
+//! Not here yet (other files, see the spec's v1 scope CHL-120): user channel rows and dialogs, Group Members (CHL-13), Show All (CHL-28: no
 //! internal channels are listed today), the Source column (CHL-42).
 use crate::form::status::ChannelStatus;
 use crate::tree_list::{
@@ -503,6 +503,8 @@ struct Hooks<'a> {
     keys: HashMap<u32, Vec<ChannelKey>>,
     lights: HashMap<u32, Option<ChannelStatus>>,
     lines: Vec<String>,
+    /// What the row menu chose this frame (CHL-80..95).
+    chosen: Option<crate::anim::channels_list_menu::Action>,
 }
 
 impl Hooks<'_> {
@@ -533,6 +535,12 @@ impl Hooks<'_> {
             let lines = light_click_lines(&self.app.editor.scene, at, keys);
             self.lines.extend(lines);
         }
+        // CHL-80: the S dot opens the same menu as the name.
+        hit.context_menu(|ui| {
+            if let Some(action) = self.app.channels_menu(ui, keys) {
+                self.chosen = Some(action);
+            }
+        });
     }
 
     fn value_cell(&mut self, ui: &mut Ui, keys: &[ChannelKey], rect: Rect) {
@@ -549,6 +557,19 @@ impl Hooks<'_> {
 }
 
 impl TreeHooks<u32> for Hooks<'_> {
+    fn has_row_menu(&self, key: u32) -> bool {
+        self.keys.contains_key(&key)
+    }
+
+    fn row_menu(&mut self, ui: &mut Ui, key: u32, _rename: &mut dyn FnMut()) {
+        let Some(keys) = self.keys.get(&key).cloned() else {
+            return;
+        };
+        if let Some(action) = self.app.channels_menu(ui, &keys) {
+            self.chosen = Some(action);
+        }
+    }
+
     fn cell(&mut self, ui: &mut Ui, column: usize, key: u32, rect: Rect) {
         let Some(keys) = self.keys.get(&key).cloned() else {
             return;
@@ -688,6 +709,7 @@ impl Operandi {
 
     /// The panel (PanelKind::Channels).
     pub(crate) fn channels_list_panel(&mut self, ui: &mut Ui, _area: Rect) {
+        crate::input_devices::key_dispatch::note_channels_list_rect(ui.ctx(), ui.clip_rect());
         let mut state = std::mem::take(&mut self.channels_list.tree);
         self.channels_list_header(ui, &mut state);
         let spec = spec();
@@ -715,9 +737,10 @@ impl Operandi {
             keys,
             lights,
             lines: Vec::new(),
+            chosen: None,
         };
         let events = tree_list::show(ui, &spec, &mut state, &rows, &mut hooks, &mut editors);
-        let mut lines = hooks.lines;
+        let (mut lines, chosen) = (hooks.lines, hooks.chosen);
         // Keep the text fields the value cells registered while drawing.
         self.text_editors.extend(editors);
         self.channels_list.tree = state;
@@ -726,6 +749,9 @@ impl Operandi {
         }
         crate::anim::channels_list_drag::ghost(ui.ctx(), &self.editor.anim.selected_channels);
         self.channels_list_run(lines);
+        if let Some(action) = chosen {
+            self.channels_menu_run(action);
+        }
     }
 
     /// What a list event does, as command lines (selection is a UI

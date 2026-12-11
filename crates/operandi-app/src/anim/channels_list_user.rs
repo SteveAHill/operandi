@@ -3,8 +3,8 @@
 //! - The greyed "(add user channel)" row at the end of an item's node opens
 //!   the Create User Channel dialog (CHL-25, 70; bible section 8, UIC-98).
 //! - `user_channel_menu` draws the row-menu entries Edit User Channel...,
-//!   Change User Channel Type... and Delete Channel (CHL-93, 94, 95). The
-//!   right-click menu itself belongs to the row menu code; it calls this.
+//!   Change User Channel Type... and Delete Channel (CHL-93, 94, 95) at the
+//!   end of the row menu (channels_list_menu.rs).
 //! - Each dialog's OK runs one command, so each is one undo step (CHL-78,
 //!   UIC-96).
 //!
@@ -272,8 +272,6 @@ impl Operandi {
     /// (one channel), Delete Channel. Greyed, not hidden, when they can't
     /// apply (CHL-95). Returns true when an entry was clicked, so the
     /// menu can close.
-    // Lane E's row menu calls this; allowed until it lands.
-    #[allow(dead_code)]
     pub(crate) fn user_channel_menu(&mut self, ui: &mut Ui, keys: &[ChannelKey]) -> bool {
         let s = &self.editor.scene;
         let all_user = !keys.is_empty() && keys.iter().all(|k| is_user(s, k));

@@ -20,6 +20,9 @@ pub(crate) mod channel_value_editors_tests;
 pub(crate) mod channels_list_drag;
 #[cfg(test)]
 pub(crate) mod channels_list_drag_tests;
+pub(crate) mod channels_list_menu;
+#[cfg(test)]
+pub(crate) mod channels_list_menu_tests;
 pub(crate) mod channels_list_ui;
 #[cfg(test)]
 pub(crate) mod channels_list_ui_tests;

@@ -11451,6 +11451,30 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   when driven, else empty. Operandi has no setup or action layers.
 - CHL-13 (Group Members) and CHL-31's "FirstItem, etc." header text are
   not built; a merged item node reads "Item [n]".
+- CHL-80 (row menu, provisional): Cut copies, then runs Remove All (keys
+  go too: the copy keeps values only, not animation). Paste only goes
+  between channels of the same kind (angle, distance, percent, integer,
+  boolean, enum with the same choices, plain number); the kind comes from
+  the copied channel when it was copied, so an angle pasted on a distance
+  changes nothing.
+- CHL-81, 90, 92 (row menu, provisional): the "set value" slot, Move/Assign
+  Setup Value entries and Assign Channel as Input/Output are left out
+  (Operandi has none of those features); Add Channel to Schematic puts the
+  channels on the Schematic's current page, making a first page when there
+  is none. CHL-83: Key Set is left out (no key sets).
+- CHL-87 (provisional): Bake runs the current range with no range dialog and
+  no ellipsis in its label.
+- CHL-91 (provisional): Input Items are the targets of the piece that
+  drives the channel; Output Items are the controlled items of pieces that
+  read the channel's item (a link reads its driver channel only).
+- CHL-97 (provisional): a lock guards the value: `item.channel`,
+  `transform.channel`, `operandi.rig.userChannelSet`, Paste, Remove Value,
+  Remove All and Cut are refused in core. Keying, Remove Key, Bake and
+  deleting a user channel stay allowed. Locks are saved (native 118).
+- CHL-62, 65 (provisional): S, I and O are extra keys scoped "Over the
+  Channels panel" (Input Map editor); they work in every selection mode.
+- Row menu entries show no shortcut text yet (the panel's own S, I and O
+  keys are not listed beside the entries).
 - CHL-17: header order Lock, Load, Animated Only, Transform Channels, Item
   Channels, then an Options menu (Group by Item / Flat List, Show Merged)
   and the funnel last (UIC-132). Toggle labels are short words until the
