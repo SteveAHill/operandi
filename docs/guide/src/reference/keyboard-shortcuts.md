@@ -215,3 +215,6 @@ These keys work only where the second column says, and there they win over the s
 |---|---|---|
 | Add Locator | Over the Items list · any mode · no active tool | **L** |
 | Group Stack Rows | Over the Mesh Stack · any mode | **Control+G** |
+| Key Selected Channels | Over the Channels panel · any mode | **S** |
+| Select Input Items | Over the Channels panel · any mode | **I** |
+| Select Output Items | Over the Channels panel · any mode | **O** |

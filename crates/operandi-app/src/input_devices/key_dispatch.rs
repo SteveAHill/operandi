@@ -19,6 +19,8 @@ use eframe::egui::{Context, Event, Id, Key, Modifiers, Rect};
 const ITEMS_LIST_RECTS: &str = "items-list-key-rects";
 /// Where the Mesh Stack panel was drawn, and in which pass.
 const MESH_STACK_RECTS: &str = "mesh-stack-key-rects";
+/// Where the Channels panel was drawn (its S, I and O keys, CHL-62/65).
+const CHANNELS_LIST_RECTS: &str = "channels-list-key-rects";
 /// Schematic framing follows the pointer, including in a floating window.
 const SCHEMATIC_RECTS: &str = "schematic-key-rects";
 /// UV clipboard shortcuts follow the pointer, including in a torn-off view.
@@ -34,6 +36,11 @@ pub(crate) fn note_items_list_rect(ctx: &Context, rect: Rect) {
 /// groups the picked rows, MSS-Q11).
 pub(crate) fn note_mesh_stack_rect(ctx: &Context, rect: Rect) {
     note_rect(ctx, MESH_STACK_RECTS, rect);
+}
+
+/// Notes that the Channels panel covers `rect` this pass.
+pub(crate) fn note_channels_list_rect(ctx: &Context, rect: Rect) {
+    note_rect(ctx, CHANNELS_LIST_RECTS, rect);
 }
 
 pub(crate) fn note_uv_view_rect(ctx: &Context, rect: Rect) {
@@ -100,6 +107,8 @@ pub(crate) struct KeyScope {
     pub(crate) items_list: bool,
     /// The pointer is over the Mesh Stack panel.
     pub(crate) mesh_stack: bool,
+    /// The pointer is over the Channels panel.
+    pub(crate) channels_list: bool,
     /// SS-U03: Escape's default Drop Cube fallback for Smooth Shift.
     pub(crate) smooth_shift_default_drop: Option<&'static (&'static str, &'static str)>,
     pub(crate) escape_drops_tool: bool,
@@ -197,6 +206,8 @@ impl Operandi {
             hovered_view,
             uv_clipboard,
             mesh_stack: !pointer_over_view && pointer_over(ctx, MESH_STACK_RECTS, 1),
+            // Floats over the views as a palette, so no view test here.
+            channels_list: pointer_over(ctx, CHANNELS_LIST_RECTS, 1),
             items_list: pointer_over(ctx, ITEMS_LIST_RECTS, 1)
                 || (scene_focused
                     && !pointer_over_view
@@ -222,7 +233,9 @@ impl Operandi {
     /// tool counts as live depends on the command, UIC-306).
     fn key_here<'a>(&'a self, scope: &KeyScope, command: &str) -> Here<'a> {
         Here {
-            panel: if (scope.schematic && schematic_frame_line(command).is_some())
+            panel: if scope.channels_list {
+                Panel::ChannelsList
+            } else if (scope.schematic && schematic_frame_line(command).is_some())
                 || scope.pointer_over_view
                 || scope.pointer_over_uv
                 || (scope.uv_clipboard && uv_clipboard_line(command).is_some())

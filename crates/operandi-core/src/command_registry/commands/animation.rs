@@ -354,6 +354,41 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.channelSet.create name:Ship channels:3:uPct,5:rot.Z"),
+    script("operandi.channel.lock", Items, "Lock / Unlock (CHL-84): makes channels read-only, or editable again.")
+        .on_editor(
+            "Lock or unlock channels, one undo step. A locked channel refuses value edits (item.channel, transform.channel, userChannelSet); reading and keying stay allowed.",
+            &[
+            jopt("channels", "string", "item:name,... (default the channel selection, UIC-119)."),
+            jopt("lock", "boolean", "true locks, false unlocks; left out it toggles (locks unless every channel is locked)."),
+        ],
+            crate::channel_lock::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.channel.lock channels:5:rot.Y lock:true"),
+    script("operandi.channel.selectItems", Items, "Select Input Items / Select Output Items (CHL-91): selects the items that drive, or are driven by, the channels.")
+        .on_editor(
+            "Select the items that drive (direction:input) or are driven by (direction:output) the channels, from the rig's pieces and channel links.",
+            &[
+            jreq("direction", "string", "input or output."),
+            jopt("channels", "string", "item:name,... (default the channel selection, UIC-119)."),
+        ],
+            crate::channel_menu_edits::run,
+        )
+        .ui()
+        .operandi()
+        .example("operandi.channel.selectItems direction:input"),
+    script("operandi.key.removeValue", Items, "Remove Value (CHL-88): deletes the channels' keys and leaves them static at the first key's value.")
+        .on_editor(
+            "Delete every key of the channels and leave each static at its first key's value, one undo step.",
+            &[
+            jopt("channels", "string", "item:name,... (default the channel selection, UIC-119)."),
+        ],
+            crate::channel_menu_edits::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.key.removeValue channels:5:pos.X"),
     script("operandi.channelSet.add", Items, "Add Selected Channels (CP-20) to the current channel set.")
         .on_editor(
             "Add channels to a channel set, one undo step; ones already in it stay where they are.",

@@ -230,6 +230,13 @@ pub(super) const COMMANDS: &[Entry] = &[
     action("Group Stack Rows", Items, "Puts the selection or falloff rows picked in the Mesh Stack panel into a new group, in place (Ctrl+G over the panel).")
         .undo()
         .operandi(),
+    // CHL-65: I and O over the Channels panel.
+    action("Select Input Items", Items, "Selects the items that drive the selected channels (I over the Channels panel).")
+        .ui()
+        .operandi(),
+    action("Select Output Items", Items, "Selects the items the selected channels drive (O over the Channels panel).")
+        .ui()
+        .operandi(),
     // KD-03: L adds a locator (Group Locator, Operandi's only locator).
     action("Add Locator", Items, "Adds a Locator after the selected item (L).")
         .undo()

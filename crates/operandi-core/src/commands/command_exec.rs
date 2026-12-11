@@ -398,6 +398,7 @@ pub fn command_for(
         return Err(format!("Unknown command {name}"));
     };
     check_args(&name, &resolved)?;
+    crate::channel_lock::check_setter(e, &name, &resolved)?;
     (headless.run)(e, &name, &resolved)
 }
 
