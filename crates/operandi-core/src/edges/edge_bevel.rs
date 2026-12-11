@@ -338,6 +338,43 @@ pub fn edge_bevel_with(
     add_support_edges(bevelled, &beside, support, what)
 }
 
+/// One row of Support Edges in polygon `face`: from one cut on a side edge
+/// to the other, through `through` (the outline's inset corners).
+struct SupportRow {
+    face: usize,
+    ends: [crate::slice_cut::EdgeCut; 2],
+    through: Vec<glam::DVec3>,
+    /// Across a strip's end polygon (EBM-01) rather than beside a strip.
+    across_end: bool,
+}
+
+/// Cut the rows that `keep` keeps; returns the cut and its edge cuts.
+fn cut_support_rows(
+    mesh: &Mesh,
+    rows: &[SupportRow],
+    keep: impl Fn(&SupportRow) -> bool,
+) -> Result<(crate::slice_cut::CutResult, Vec<crate::slice_cut::EdgeCut>)> {
+    use crate::slice_cut::{Chord, InnerPoint, Node};
+    let (mut cuts, mut inner, mut chords) = (Vec::new(), Vec::new(), Vec::new());
+    for row in rows.iter().filter(|r| keep(r)) {
+        cuts.extend(row.ends);
+        let first = inner.len();
+        inner.extend(
+            row.through
+                .iter()
+                .map(|&at| InnerPoint { face: row.face, at }),
+        );
+        chords.push(Chord {
+            face: row.face,
+            from: Node::Cut(cuts.len() - 2),
+            to: Node::Cut(cuts.len() - 1),
+            through: (first..inner.len()).collect(),
+        });
+    }
+    let cut = crate::slice_cut::cut(mesh, &cuts, &inner, &chords)?;
+    Ok((cut, cuts))
+}
+
 /// Support Edges on a finished bevel: in each polygon next to a strip (a
 /// strip edge on it), a row of edges `support` further along that
 /// polygon's side edges, cut through the shared slice engine so every
@@ -357,7 +394,7 @@ fn add_support_edges(
     support: f64,
     what: &str,
 ) -> Result<EdgeBevelResult> {
-    use crate::slice_cut::{Chord, EdgeCut, InnerPoint, Node};
+    use crate::slice_cut::EdgeCut;
     let mesh = &bevel.mesh;
     let strip: BTreeSet<(u32, u32)> = bevel
         .strip_edges
@@ -378,9 +415,7 @@ fn add_support_edges(
     }
     let at = |v: u32| mesh.vertices[v as usize];
     let unit = |from: u32, to: u32| (at(to) - at(from)).normalize_or_zero();
-    let mut cuts: Vec<EdgeCut> = Vec::new();
-    let mut inner: Vec<InnerPoint> = Vec::new();
-    let mut chords: Vec<Chord> = Vec::new();
+    let mut rows: Vec<SupportRow> = Vec::new();
     for (f, &strip_polygon) in is_strip.iter().enumerate() {
         if strip_polygon || mesh.is_polyline(f) {
             continue;
@@ -419,38 +454,32 @@ fn add_support_edges(
             while follows_outline && i != last {
                 let corner = (i + 1) % n;
                 let (c, back, ahead) = (v[corner], v[i], v[(corner + 1) % n]);
-                inner.push(InnerPoint {
-                    face: f,
-                    at: at(c) + (unit(c, back) + unit(c, ahead)) * support,
-                });
-                through.push(inner.len() - 1);
+                through.push(at(c) + (unit(c, back) + unit(c, ahead)) * support);
                 i = corner;
             }
-            cuts.push(EdgeCut {
-                a: start,
-                b: from_side,
-                t: t0,
-                at: None,
-            });
-            cuts.push(EdgeCut {
-                a: end,
-                b: to_side,
-                t: t1,
-                at: None,
-            });
-            chords.push(Chord {
+            let cut = |a, b, t| EdgeCut { a, b, t, at: None };
+            rows.push(SupportRow {
                 face: f,
-                from: Node::Cut(cuts.len() - 2),
-                to: Node::Cut(cuts.len() - 1),
+                ends: [cut(start, from_side, t0), cut(end, to_side, t1)],
                 through,
+                across_end: !follows_outline,
             });
         }
     }
-    if chords.is_empty() {
+    if rows.is_empty() {
         return Ok(bevel);
     }
-    let cut = crate::slice_cut::cut(mesh, &cuts, &inner, &chords)
-        .map_err(|e| format!("{what}: Mitering Offset: {e}"))?;
+    // Two ends' rows across one end polygon can run into each other when
+    // the strips' ends are close (three sides of a square bevelled wide):
+    // those end polygons then keep no row (provisional, EBM-Q1), as before
+    // EBM-01, so a drag of the Mitering handle keeps working.
+    let (cut, cuts) = match cut_support_rows(mesh, &rows, |_| true) {
+        Err(_) if rows.iter().any(|r| r.across_end) => {
+            cut_support_rows(mesh, &rows, |r| !r.across_end)
+        }
+        done => done,
+    }
+    .map_err(|e| format!("{what}: Mitering Offset: {e}"))?;
     // The rows split some of the bevel's own edges (where a strip's end
     // lies along a side edge, as at the open ends of three sides of a
     // square). The strips and the selection name the pieces instead: the

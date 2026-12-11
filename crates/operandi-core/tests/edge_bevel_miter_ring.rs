@@ -154,3 +154,36 @@ fn offset_edges_close_into_a_ring_across_the_ends() {
     assert!(has(DVec3::new(far, -0.5, 0.5), DVec3::new(far, 0.5, 0.5)));
     assert!(has(DVec3::new(0.5, -0.5, far), DVec3::new(0.5, 0.5, far)));
 }
+
+/// Three sides of a square bevelled wide: the rows across the back
+/// polygon from its two ends would cross, so it keeps none, and the
+/// Mitering Offset still applies (the panel's arrows kept working).
+#[test]
+fn rows_that_would_cross_in_an_end_polygon_are_left_out() {
+    let cube = primitive::cube_geometry(DVec3::ZERO, DVec3::splat(2.)).unwrap();
+    let v = &cube.vertices;
+    let edges: Vec<(u32, u32)> = cube
+        .edges()
+        .into_iter()
+        .filter(|&(a, b)| {
+            let m = (v[a as usize] + v[b as usize]) / 2.;
+            m.y > 0.9 && m.z > -0.9
+        })
+        .collect();
+    for support in [0.4, 0.45, 0.6, 0.8] {
+        let settings = EdgeBevelSettings {
+            width: 0.56,
+            rows: 1,
+            depth: 100.,
+            chamfer: false,
+            options: EdgeBevelOptions {
+                support,
+                ..Default::default()
+            },
+        };
+        let out = edge_bevel_with(&cube, &edges, &settings, None)
+            .unwrap_or_else(|e| panic!("mitering {support}: {e}"));
+        out.mesh.validate().unwrap();
+        assert_flat(&out.mesh);
+    }
+}
