@@ -894,25 +894,12 @@ impl FaceGrid {
 
 /// Where a ray meets a triangle (two-sided), as the distance along it.
 fn ray_triangle(o: DVec3, d: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
-    let (e1, e2) = (b - a, c - a);
-    let p = d.cross(e2);
-    let det = e1.dot(p);
-    if det.abs() < 1e-18 {
-        return None;
-    }
-    let inv = 1. / det;
-    let s = o - a;
-    let u = s.dot(p) * inv;
-    if !(0. ..=1.).contains(&u) {
-        return None;
-    }
-    let q = s.cross(e1);
-    let v = d.dot(q) * inv;
-    if v < 0. || u + v > 1. {
-        return None;
-    }
-    let t = e2.dot(q) * inv;
-    (t > 0.).then_some(t)
+    crate::geometry::polygon_maths::ray_triangle(
+        o,
+        d,
+        [a, b, c],
+        crate::geometry::polygon_maths::RAY_TRIANGLE_EXACT,
+    )
 }
 
 // ---- stroke ----
@@ -1115,18 +1102,7 @@ impl SculptEdit {
 
 /// Face normal (×2 area, Newell) from world positions.
 fn newell(world: &[DVec3], vertices: &[u32]) -> DVec3 {
-    let mut n = DVec3::ZERO;
-    let k = vertices.len();
-    for i in 0..k {
-        let a = world[vertices[i] as usize];
-        let b = world[vertices[(i + 1) % k] as usize];
-        n += DVec3::new(
-            (a.y - b.y) * (a.z + b.z),
-            (a.z - b.z) * (a.x + b.x),
-            (a.x - b.x) * (a.y + b.y),
-        );
-    }
-    n
+    crate::geometry::polygon_maths::newell_indexed(world, vertices)
 }
 
 /// The polygon lookup of a stroke's mesh (world positions `world`, cells

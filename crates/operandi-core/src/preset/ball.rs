@@ -216,17 +216,7 @@ pub fn cutaway_ball(sides: u32, rings: u32, tag: &str) -> Result<Mesh> {
 }
 
 fn newell(points: &[DVec3], face: &[u32]) -> DVec3 {
-    let mut n = DVec3::ZERO;
-    for (i, &v) in face.iter().enumerate() {
-        let p = points[v as usize];
-        let q = points[face[(i + 1) % face.len()] as usize];
-        n += DVec3::new(
-            (p.y - q.y) * (p.z + q.z),
-            (p.z - q.z) * (p.x + q.x),
-            (p.x - q.x) * (p.y + q.y),
-        );
-    }
-    n
+    crate::geometry::polygon_maths::newell_indexed(points, face)
 }
 
 /// A flat square floor at y = 0, tagged [`FLOOR_TAG`].
