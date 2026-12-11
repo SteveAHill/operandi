@@ -36,4 +36,12 @@ it as a floating palette from **Layout** > **Palettes**.
 - **Edit several items at once**: select them, turn on **Options** >
   **Show Merged**, and change the row. Values that differ show
   **(mixed)**.
+- **Drag channels into the Schematic**: press on a channel's name and drag
+  it onto the **Schematic**. It appears there as a port on its item. If the
+  row is selected, every selected channel comes along; otherwise only that
+  row. Press on the name, not on the value or the light, and drag a few
+  pixels before it picks up (a plain click still selects).
+- **Add channels to a channel set or pass group**: drag the name onto a
+  pass group's rows in the **Groups** panel. The group's row is outlined
+  while you hover; let go to add the channels.
 - **Keep a list while you select other things**: turn on **Lock**.

@@ -548,6 +548,18 @@ impl TreeHooks<u32> for Hooks<'_> {
             _ => {}
         }
     }
+
+    /// CHL-103: a drag from a channel row's name carries its channels to
+    /// the Schematic or the Groups list.
+    fn outward_drag(&mut self, key: u32, response: &Response) -> bool {
+        let Some(keys) = self.keys.get(&key) else {
+            return false;
+        };
+        let drag =
+            crate::anim::channels_list_drag::payload(keys, &self.app.editor.anim.selected_channels);
+        response.dnd_set_drag_payload(drag);
+        true
+    }
 }
 
 impl Operandi {
@@ -688,6 +700,7 @@ impl Operandi {
         for event in events {
             lines.extend(self.channels_list_event(event));
         }
+        crate::anim::channels_list_drag::ghost(ui.ctx(), &self.editor.anim.selected_channels);
         for l in lines {
             self.execute(&l);
         }
