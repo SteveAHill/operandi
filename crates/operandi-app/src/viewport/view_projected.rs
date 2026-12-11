@@ -3,6 +3,7 @@
 //! drawing) is projected here into screen triangles and outline edges.
 //! Was the middle of `view_ui` (untangle batch 7).
 use super::*;
+pub(super) use crate::items::meshblend_strip_pick::StripMarks;
 
 /// Which items the projected path draws, and with what.
 #[derive(Clone, Copy)]
@@ -39,7 +40,7 @@ pub(super) struct Highlights<'a> {
     /// Item mode: the item under the pointer.
     pub whole_rollover: Option<u64>,
     /// MeshBlend strips (#114): selected, and the hovered one.
-    pub strips: &'a crate::items::meshblend_strip_pick::StripMarks,
+    pub strips: &'a StripMarks,
 }
 
 /// One front-facing polygon, projected to the screen.
