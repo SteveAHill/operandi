@@ -7089,8 +7089,9 @@ mod tests {
         assert!(!ghost.glass_on(), "Transparency Override");
         let last = |l: &Look| {
             let b = l.bytes();
-            // The glass row, before the plain map, curvature, and two Advanced rows.
-            const GLASS_ROW_FROM_END: usize = 5 * 16;
+            // The glass row, before the plain map, curvature, two Advanced
+            // rows and the colour space row.
+            const GLASS_ROW_FROM_END: usize = 6 * 16;
             f32::from_le_bytes(b[b.len() - GLASS_ROW_FROM_END..][..4].try_into().unwrap())
         };
         assert_eq!(last(&with(Style::Advanced)), 1.);
