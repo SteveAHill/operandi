@@ -41,7 +41,7 @@ three *levels* of graph through one shared canvas:
 | Level | What it shows | Today's editor |
 | --- | --- | --- |
 | Scene | The rig: workspace pages, items and rig pieces as nodes, channel wires, stubs | Schematic (`rigging/schematic_ui.rs`) |
-| Material | One Material Group: layer boxes, locked mixing nodes, free nodes, Material Output | Node View board (`nodes/node_edit_ui.rs`) |
+| Material | One Material Group: layer boxes, locked mixing nodes, free nodes, Material Output | Node View board (`nodes/node_board_canvas.rs`, on the canvas since step 3) |
 | Graph | One node-graph layer (MaterialX / imported Node Material), read only | Node View graph (`nodes/node_material_ui.rs` `graph_canvas`) |
 
 All three draw through one canvas module (pan, zoom, boxes, ports, wires,

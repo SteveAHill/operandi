@@ -152,7 +152,7 @@ use painting_ui::{
 // build once nothing in it is unused, so this line cannot outlive its reason.
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "parts used from One Schematic steps 3-4")
+    expect(dead_code, reason = "parts used from One Schematic step 4")
 )]
 mod node_canvas;
 mod nodes;

@@ -2,19 +2,17 @@
 //! whatever the gesture in progress shows. Colours come from the model
 //! (each box, port and wire) and from `PaintStyle` (the canvas's own).
 use super::geometry::ScreenGeometry;
-use super::model::{BoxId, CanvasBox, PortRef, Side};
-use super::style::{CanvasStyle, HeaderCorners, PaintStyle, StubStyle};
+use super::model::{BoxId, CanvasBox, PortRef, Side, Stub};
+use super::style::{CanvasStyle, HeaderCorners, PaintStyle, StubColour, StubRing, StubStyle};
 use eframe::egui::epaint::{CornerRadius, CubicBezierShape};
 use eframe::egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
 
-/// Space between a box's edge and its title or a port label, in page units.
+/// Space between a box's edge and its title, in page units.
 const TEXT_PAD: f32 = 6.;
 /// Extra width of a selected wire and a selected box's outline, in points.
 const SELECTED_EXTRA: f32 = 1.;
 /// A box's outline width, in points.
 const OUTLINE: f32 = 1.;
-/// Stub ring radius, in points.
-const STUB_RING: f32 = 5.;
 /// Stub stroke width, in points.
 const STUB_WIDTH: f32 = 1.5;
 /// The padlock badge's body, in points (NE-05).
@@ -40,22 +38,32 @@ pub(crate) enum Overlay {
     BoxZoom(Rect),
 }
 
+/// `after_box` runs right after each shown box is drawn, so what a level
+/// adds on a box (the board's value cells and padlocks) is covered by the
+/// boxes above it, like the box's own text.
 pub(crate) fn paint(
     painter: &Painter,
     geo: &ScreenGeometry,
     style: &CanvasStyle,
     overlay: &Overlay,
+    after_box: &mut dyn FnMut(&CanvasBox, Rect),
 ) {
     let p = &style.paint;
     if let Some(bg) = p.background {
         painter.rect_filled(painter.clip_rect(), 0., bg);
     }
+    if p.drag_under {
+        paint_overlay(painter, geo, p, overlay);
+    }
     paint_wires(painter, geo, p);
     paint_stubs(painter, geo, style);
     for (b, r) in geo.boxes().filter(|(b, _)| !b.hidden) {
         paint_box(painter, geo, p, b, r);
+        after_box(b, r);
     }
-    paint_overlay(painter, geo, p, overlay);
+    if !p.drag_under {
+        paint_overlay(painter, geo, p, overlay);
+    }
 }
 
 fn paint_wires(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle) {
@@ -76,8 +84,13 @@ fn paint_wires(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle) {
 }
 
 fn paint_stubs(painter: &Painter, geo: &ScreenGeometry, style: &CanvasStyle) {
-    let stroke = Stroke::new(STUB_WIDTH, style.paint.stub);
+    let zoom = geo.transform().zoom;
     for s in &geo.model().stubs {
+        let colour = match style.paint.stub_colour {
+            StubColour::Style => style.paint.stub,
+            StubColour::Wire => stub_wire_colour(geo, s).unwrap_or(style.paint.stub),
+        };
+        let stroke = Stroke::new(STUB_WIDTH, colour);
         let (Some(port), Some(end)) = (geo.port_pos(&s.at), geo.stub_pos(&s.at)) else {
             continue;
         };
@@ -87,8 +100,28 @@ fn paint_stubs(painter: &Painter, geo: &ScreenGeometry, style: &CanvasStyle) {
         if let StubStyle::Tail { .. } = style.stub {
             painter.line_segment([port, end], stroke);
         }
-        painter.circle_stroke(end, STUB_RING, stroke);
+        match style.paint.stub_ring {
+            StubRing::Fixed(radius) => {
+                painter.circle_stroke(end, radius, stroke);
+            }
+            StubRing::Scaled { radius, dot } => {
+                painter.circle_stroke(end, radius * zoom, stroke);
+                painter.circle_filled(end, dot * zoom, colour);
+            }
+        }
     }
+}
+
+/// The colour of the wire stub `s` stands for: the first wire between
+/// its port and the box it names.
+fn stub_wire_colour(geo: &ScreenGeometry, s: &Stub) -> Option<Color32> {
+    geo.model()
+        .wires
+        .iter()
+        .find(|w| {
+            (w.from == s.at && w.to.node.0 == s.id) || (w.to == s.at && w.from.node.0 == s.id)
+        })
+        .map(|w| w.colour)
 }
 
 fn hidden(geo: &ScreenGeometry, id: &BoxId) -> bool {
@@ -160,10 +193,15 @@ fn paint_lock(painter: &Painter, at: Pos2, colour: Color32) {
 
 fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &CanvasBox) {
     let zoom = geo.transform().zoom;
-    let radius = (p.port_radius * zoom).max(p.port_min);
     let label_size = p.label.at(zoom).filter(|_| zoom >= p.label_min_zoom);
-    let label_colour = p.label_colour.unwrap_or(b.look.text);
+    let box_label_colour = p.label_colour.unwrap_or(b.look.text);
     for port in &b.ports {
+        let base = match port.side {
+            Side::Output => p.output_radius.unwrap_or(p.port_radius),
+            Side::Input => p.port_radius,
+        };
+        let radius = (base * zoom).max(p.port_min);
+        let label_colour = port.label_colour.unwrap_or(box_label_colour);
         let r = PortRef {
             node: b.id.clone(),
             port: port.name.clone(),
@@ -177,8 +215,8 @@ fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canv
             continue;
         };
         let (offset, align) = match port.side {
-            Side::Input => (TEXT_PAD * zoom, Align2::LEFT_CENTER),
-            Side::Output => (-TEXT_PAD * zoom, Align2::RIGHT_CENTER),
+            Side::Input => (p.label_pad * zoom, Align2::LEFT_CENTER),
+            Side::Output => (-p.label_pad * zoom, Align2::RIGHT_CENTER),
         };
         painter.text(
             at + vec2(offset, 0.),
@@ -200,7 +238,8 @@ fn paint_overlay(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, overla
             refused,
         } => {
             let colour = if refused { p.refused } else { p.accent };
-            let stroke = Stroke::new(p.wire_width.at(geo.transform().zoom), colour);
+            let width = p.drag_width.unwrap_or(p.wire_width);
+            let stroke = Stroke::new(width.at(geo.transform().zoom), colour);
             if !p.drag_curve {
                 painter.line_segment([from, to], stroke);
                 return;
