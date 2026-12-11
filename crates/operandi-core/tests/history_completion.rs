@@ -3,7 +3,7 @@ use operandi_core::*;
 
 fn fixture() -> Editor {
     let mut editor = Editor {
-        scene: serde_json::from_str(include_str!("../../../docs/i2/expectations/graphs/G0.json"))
+        scene: serde_json::from_str(include_str!("../../../fixtures/i2/expectations/graphs/G0.json"))
             .unwrap(),
         ..Default::default()
     };
