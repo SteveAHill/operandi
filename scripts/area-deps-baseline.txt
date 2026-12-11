@@ -400,6 +400,7 @@ core/editor -> core/tools
 core/editor -> core/transforms
 core/editor -> core/uv
 core/geometry -> core/curve_tools
+core/interchange -> core/anim
 core/interchange -> core/command_registry
 core/interchange -> core/geometry
 core/interchange -> core/lxo
