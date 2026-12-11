@@ -43,7 +43,16 @@ pub(super) fn output(item: &RawItem) -> Option<OutputSettings> {
         Some("white") | None => ExposureControl::WhiteLevel,
         Some(_) => s.exposure,
     };
-    set!(white_level, "white");
+    // `white` is Modo's Input White Level (the brightness that maps to pure
+    // white, 1.0 by default): Operandi's Input White Level, which scales the
+    // picture the same way (Research note 2026-12-11). It applies while the
+    // exposure control is White Level.
+    if s.exposure == ExposureControl::WhiteLevel {
+        set!(input_white, "white");
+    }
+    if let Some(b) = on("saveProcessed") {
+        s.image_processing = b;
+    }
     set!(iso, "iso");
     if text(item, "toneMap") == Some("rgb") {
         s.tone_map = ToneMap::ReinhardRgb;
@@ -126,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn output_reads_white_level_past_ten_and_the_levels() {
+    fn output_reads_input_white_level_past_ten_and_the_levels() {
         let o = output(&item(
             "renderOutput",
             &[
@@ -136,7 +145,8 @@ mod tests {
             ],
         ))
         .unwrap();
-        assert_eq!(o.white_level, 1500.);
+        assert_eq!(o.input_white, 1500.);
+        assert_eq!(o.white_level, 1.);
         assert_eq!(o.input_black, 0.5);
         assert_eq!(o.gamma, 2.2);
     }
