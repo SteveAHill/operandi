@@ -155,67 +155,35 @@ fn offset_edges_close_into_a_ring_across_the_ends() {
     assert!(has(DVec3::new(0.5, -0.5, far), DVec3::new(0.5, 0.5, far)));
 }
 
-// ---- probe ----
-fn poly(points: &[[f64; 3]], faces: &[&[u32]]) -> Mesh {
-    let mut m = Mesh {
-        vertices: points.iter().map(|&p| DVec3::from_array(p)).collect(),
-        faces: faces.iter().map(|f| Face { vertices: f.to_vec(), uv: None, material: String::new(), smooth: false, part: None, material_label: None }).collect(),
-        ..Default::default()
-    };
-    // Wind every polygon outward (the solid's centre is inside).
-    let centre = DVec3::ZERO;
-    for f in 0..m.faces.len() {
-        let c = m.faces[f].vertices.iter().map(|&i| m.vertices[i as usize]).sum::<DVec3>()
-            / m.faces[f].vertices.len() as f64;
-        if m.normal(f).dot(c - centre) < 0. { m.faces[f].vertices.reverse(); }
-    }
-    m
-}
-// 0..3 bottom, 4 P, 5 Q, 6 R, 7 S, 8 M
-const PTS: [[f64; 3]; 9] = [
-    [-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5],
-    [0.5, 0.5, 0.5], [-0.5, 0.5, -0.5], [0.5, 0.35, -0.5], [-0.5, 0.35, 0.5], [0.0, 0.55, -0.5],
-];
-fn v4() -> Mesh {
-    poly(&PTS[..8], &[&[0, 1, 2, 3], &[4, 5, 6], &[4, 7, 5], &[2, 1, 6, 4], &[3, 2, 4, 7], &[1, 0, 5, 6], &[0, 3, 7, 5]])
-}
-fn v5() -> Mesh {
-    poly(&PTS, &[&[0, 1, 2, 3], &[4, 8, 6], &[4, 5, 8], &[4, 7, 5], &[2, 1, 6, 4], &[3, 2, 4, 7], &[1, 0, 5, 8, 6], &[0, 3, 7, 5]])
-}
-fn show(name: &str, m: &Mesh, support: f64) { show_with(name, m, support, EdgeBevelShape::Round, &[(2, 4)]) }
-fn show_with(name: &str, m: &Mesh, support: f64, shape: EdgeBevelShape, edges: &[(u32, u32)]) {
-    let settings = EdgeBevelSettings { width: 0.109, rows: 1, depth: 100., chamfer: false,
-        options: EdgeBevelOptions { support, shape, ..Default::default() } };
-    let out = edge_bevel_with(m, edges, &settings, None).unwrap().mesh;
-    let mut s = [0; 6];
-    for f in &out.faces { s[f.vertices.len().min(5)] += 1; }
-    println!("{name} {support}: {} v {} p sizes {s:?}", out.vertices.len(), out.faces.len());
-    m.validate().unwrap();
-    if name == "zz" { for f in &out.faces { let p: Vec<String> = f.vertices.iter().map(|&i| { let q = out.vertices[i as usize]; format!("({:.3},{:.3},{:.3})", q.x, q.y, q.z) }).collect(); println!("  {}", p.join(" ")); } }
-}
+/// Three sides of a square bevelled wide: the rows across the back
+/// polygon from its two ends would cross, so it keeps none, and the
+/// Mitering Offset still applies (the panel's arrows kept working).
 #[test]
-fn probe_valence() {
-    for s in [0., 0.061] { show("v4", &v4(), s); show("v5", &v5(), s); }
-    show_with("v4sq", &v4(), 0.061, EdgeBevelShape::Square, &[(2, 4)]);
-    let cube = primitive::cube_geometry(DVec3::ZERO, DVec3::ONE).unwrap();
-    let v = cube.vertices.clone();
-    let p = v.iter().position(|q| q.x > 0. && q.y > 0. && q.z > 0.).unwrap() as u32;
-    let es: Vec<(u32, u32)> = cube.edges().into_iter().filter(|&(a, b)| {
-        let (a, b) = (v[a as usize], v[b as usize]);
-        (a.x > 0. && b.x > 0. && a.z > 0. && b.z > 0.) || (a.y > 0. && b.y > 0. && a.z > 0. && b.z > 0.)
-    }).collect();
-    let _ = p;
-    for s in [0., 0.061] { show_with("t3", &cube, s, EdgeBevelShape::Round, &es); }
-    // T4: vertical + diagonal P-Q
-    for s in [0., 0.061] { show_with("t4", &v4(), s, EdgeBevelShape::Round, &[(2, 4), (4, 5)]); }
-}
-#[test]
-fn probe_u() {
+fn rows_that_would_cross_in_an_end_polygon_are_left_out() {
     let cube = primitive::cube_geometry(DVec3::ZERO, DVec3::splat(2.)).unwrap();
     let v = &cube.vertices;
-    let es: Vec<(u32, u32)> = cube.edges().into_iter().filter(|&(a, b)| { let m = (v[a as usize] + v[b as usize]) / 2.; m.y > 0.9 && m.z > -0.9 }).collect();
-    for s in [0.4, 0.45, 0.5, 0.6, 0.8] {
-        let settings = EdgeBevelSettings { width: 0.56, rows: 1, depth: 100., chamfer: false, options: EdgeBevelOptions { support: s, ..Default::default() } };
-        println!("U {s}: {:?}", edge_bevel_with(&cube, &es, &settings, None).map(|r| r.mesh.faces.len()));
+    let edges: Vec<(u32, u32)> = cube
+        .edges()
+        .into_iter()
+        .filter(|&(a, b)| {
+            let m = (v[a as usize] + v[b as usize]) / 2.;
+            m.y > 0.9 && m.z > -0.9
+        })
+        .collect();
+    for support in [0.4, 0.45, 0.6, 0.8] {
+        let settings = EdgeBevelSettings {
+            width: 0.56,
+            rows: 1,
+            depth: 100.,
+            chamfer: false,
+            options: EdgeBevelOptions {
+                support,
+                ..Default::default()
+            },
+        };
+        let out = edge_bevel_with(&cube, &edges, &settings, None)
+            .unwrap_or_else(|e| panic!("mitering {support}: {e}"));
+        out.mesh.validate().unwrap();
+        assert_flat(&out.mesh);
     }
 }
