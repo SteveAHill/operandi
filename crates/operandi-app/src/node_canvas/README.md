@@ -9,9 +9,11 @@ selection, style and navigation, and turns what the canvas reports into
 its existing commands.
 
 This area is the base: it uses only egui. `nodes/` and `rigging/` use it,
-never the other way round. Until the editors move onto it (handoff steps
-2-4) nothing in the app calls it; its `mod` line in `main.rs` carries an
-`expect(dead_code)` that fails the build once it is no longer needed.
+never the other way round. The read-only Node Material graph draws
+through it (`nodes/node_graph_canvas.rs`, handoff step 2); the board and
+the Schematic follow in steps 3-4. Until then its `mod` line in
+`main.rs` carries an `expect(dead_code)` for the parts nothing uses yet,
+which fails the build once it is no longer needed.
 
 ## Start here
 
@@ -25,6 +27,7 @@ never the other way round. Until the editors move onto it (handoff steps
 - `nav.rs`: the `CanvasNav` trait a level passes in, and `SimpleNav`.
 - `canvas.rs`: `show`, the one call a level makes each frame. It turns
   egui input into a `PointerFrame`, steps the gesture and draws.
+  `show_fitting` frames page bounds first (a level's fit on first show).
 - `gesture.rs`: the pointer and key handling as a pure state machine
   (`CanvasState`, one per canvas). What a drag does is decided when it
   starts: the level's navigation, then middle or secondary pan, then (in

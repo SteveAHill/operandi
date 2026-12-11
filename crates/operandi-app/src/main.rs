@@ -146,12 +146,13 @@ use painting_ui::{
     painting_prefs_tests, painting_sculpt_tests, painting_speed_tests, painting_starter_tests,
     painting_subd_tests, painting_tabs_tests, painting_tests, painting_uv_tests,
 };
-// Nothing calls the shared node canvas until the editors move onto it
-// (docs/ONE_SCHEMATIC_HANDOFF.md, steps 2-4). `expect` fails the build once
-// nothing in it is unused, so this line cannot outlive its reason.
+// The read-only Node Material graph draws through the shared node canvas
+// (step 2); the editing parts wait for the board and the Schematic to move
+// onto it (docs/ONE_SCHEMATIC_HANDOFF.md, steps 3-4). `expect` fails the
+// build once nothing in it is unused, so this line cannot outlive its reason.
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "used from One Schematic step 2")
+    expect(dead_code, reason = "parts used from One Schematic steps 3-4")
 )]
 mod node_canvas;
 mod nodes;
