@@ -1162,7 +1162,11 @@ impl Operandi {
         ui.gated_ui(
             crate::unavailable::unless(!names.is_empty(), only_final),
             |ui| {
+                // #1114: the list grows with the render window's height
+                // (egui keeps the popup on screen) and only then scrolls,
+                // instead of stopping at the theme's 480 px dropdown limit.
                 egui::ComboBox::from_id_salt("render-output-shown")
+                    .height(ui.ctx().content_rect().height())
                     .selected_text(
                         shown
                             .and_then(|k| names.get(k))
