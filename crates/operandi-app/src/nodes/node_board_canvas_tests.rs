@@ -156,6 +156,7 @@ impl Rig {
         let (tree, group) = scene(extra);
         let ctx = Context::default();
         crate::theme::install(&ctx);
+        portable_text(&ctx);
         Self {
             ctx,
             tree,
@@ -212,6 +213,23 @@ impl Rig {
             CentralPanel::default().show(ctx, |_| {});
         });
     }
+}
+
+/// The text size the recordings were made with: egui's own font at 11
+/// points, as the app uses on Windows and Linux.
+const RECORDED_TEXT_SIZE: f32 = 11.;
+
+/// Pins the text to what the recordings were made with. On macOS the
+/// theme uses the installed system face at its own size (FONT-001), which
+/// changes text widths, and so where right-aligned values and value cells
+/// land; the board's own layout doesn't depend on the platform.
+fn portable_text(ctx: &Context) {
+    ctx.set_fonts(egui::FontDefinitions::default());
+    ctx.style_mut(|s| {
+        for font in s.text_styles.values_mut() {
+            font.size = RECORDED_TEXT_SIZE;
+        }
+    });
 }
 
 fn flatten(shape: Shape, out: &mut Vec<Shape>) {
