@@ -709,7 +709,6 @@ impl Operandi {
 
     /// The panel (PanelKind::Channels).
     pub(crate) fn channels_list_panel(&mut self, ui: &mut Ui, _area: Rect) {
-        crate::input_devices::key_dispatch::note_channels_list_rect(ui.ctx(), ui.clip_rect());
         let mut state = std::mem::take(&mut self.channels_list.tree);
         self.channels_list_header(ui, &mut state);
         let spec = spec();

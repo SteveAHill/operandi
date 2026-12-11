@@ -169,7 +169,12 @@ pub static REGISTRY: &[PanelType] = &[
         kind: PanelKind::Channels,
         name: "Channels",
         category: Category::DataLists,
-        draw: |a, ui, rect| a.channels_list_panel(ui, rect),
+        // The panel keys (CHL) act while the pointer is over it; noted
+        // here so anim doesn't reach back into input_devices.
+        draw: |a, ui, rect| {
+            crate::input_devices::key_dispatch::note_channels_list_rect(ui.ctx(), ui.clip_rect());
+            a.channels_list_panel(ui, rect)
+        },
     },
     PanelType {
         kind: PanelKind::PresetBrowser,
