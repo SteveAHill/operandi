@@ -1003,6 +1003,8 @@ operandi_state! {
     vertex_normal_tools: vertex_normal_ui::VnState,
     /// The Statistics panel (statistics_ui.rs).
     statistics: Box<statistics_ui::StatsState>,
+    /// The Channels panel (anim/channels_list_ui.rs).
+    channels_list: Box<crate::anim::channels_list_ui::ChannelsList>,
     /// The Vertex Maps panel (vertex_maps_ui.rs, #147).
     vertex_maps: Box<vertex_maps_ui::VertexMapsPanel>,
     /// The Render Passes panel and pass batch renders (render_passes_ui.rs).

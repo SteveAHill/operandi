@@ -8,6 +8,7 @@
     - [Items list](panels/items-list.md)
     - [The tool bar](interface/tool-bar.md)
     - [Tool Properties](panels/tool-properties.md)
+    - [Channels](panels/channels.md)
     - [Action Centers](interface/action-centers.md)
     - [Properties panel](panels/properties.md)
     - [Falloffs in the Mesh Stack](panels/mesh-stack-falloffs.md)

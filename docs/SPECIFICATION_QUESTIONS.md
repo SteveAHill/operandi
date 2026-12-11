@@ -11432,3 +11432,24 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   Old Bend: Axis = the Spine's longest direction, Length = its length; the
   old turn axis and Both Sides are dropped.
 - DI-Q2: Weight Map weights are clamped to 0..1.
+
+## Channels list panel (CHL-xx, 2026-12-11, provisional)
+
+- CHL-21: Operandi items carry their transforms themselves (no separate
+  transform items), so the Position, Rotation and Scale nodes always sit
+  inside the item node, titled "Position (Item)"; no "Transform"/Matrix4
+  row and no Rotation Order row yet (Rotation Order isn't keyable here).
+- CHL-28: no internal channels are listed today, so there is no Show All
+  option yet.
+- CHL-29: built-in channels have no display labels yet; rows show the
+  internal name in title case ("drawSize" -> "Draw Size") and the internal
+  name in the tooltip.
+- CHL-42: Source shows the active render pass's name when it holds the
+  channel, "keys" when animated, "edit" for an edit not keyed yet, "link"
+  when driven, else empty. Operandi has no setup or action layers.
+- CHL-13 (Group Members) and CHL-31's "FirstItem, etc." header text are
+  not built; a merged item node reads "Item [n]".
+- CHL-17: header order Lock, Load, Animated Only, Transform Channels, Item
+  Channels, then an Options menu (Group by Item / Flat List, Show Merged)
+  and the funnel last (UIC-132). Toggle labels are short words until the
+  icon studio has icons for them.

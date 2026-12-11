@@ -120,6 +120,18 @@ impl Operandi {
     /// `key`'s value field (CP-41..43); lines to run are pushed on
     /// `lines`. Driven channels show their value, not editable (CP-54).
     pub(crate) fn channel_field(&mut self, ui: &mut Ui, key: &ChannelKey, lines: &mut Vec<String>) {
+        self.channel_field_with(ui, key, lines, true);
+    }
+
+    /// [`Self::channel_field`]; `scrub` off leaves out the drag (the
+    /// Channels panel, CHL-58): click to type only.
+    pub(crate) fn channel_field_with(
+        &mut self,
+        ui: &mut Ui,
+        key: &ChannelKey,
+        lines: &mut Vec<String>,
+        scrub: bool,
+    ) {
         let scene = &self.editor.scene;
         let Some(value) = animation::read(scene, key) else {
             ui.weak("—");
@@ -155,7 +167,7 @@ impl Operandi {
         if r.changed() && !r.dragged() {
             ui.data_mut(|d| d.insert_temp(id, shown));
         }
-        if r.drag_started() {
+        if r.drag_started() && scrub {
             if let Some(p) = r.interact_pointer_pos() {
                 ui.data_mut(|d| d.insert_temp(home, p));
             }
@@ -164,7 +176,7 @@ impl Operandi {
                     .send_viewport_cmd(egui::ViewportCommand::CursorGrab(egui::CursorGrab::Locked));
             }
         }
-        if r.dragged() {
+        if r.dragged() && scrub {
             ui.ctx().set_cursor_icon(egui::CursorIcon::None);
             let dx = if LOCK_POINTER {
                 crate::viewport_buttons::raw_motion(ui).map_or(0., |d| d.x)
@@ -195,7 +207,7 @@ impl Operandi {
                 let _ = animation::write(&mut self.editor.scene, key, shown / k.scale);
             }
         }
-        if r.drag_stopped() {
+        if r.drag_stopped() && scrub {
             if LOCK_POINTER {
                 ui.ctx()
                     .send_viewport_cmd(egui::ViewportCommand::CursorGrab(egui::CursorGrab::None));

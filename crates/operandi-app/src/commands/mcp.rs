@@ -1040,6 +1040,7 @@ fn panel_name(kind: panel_registry::PanelKind) -> &'static str {
         PanelKind::PresetBrowser => "preset_browser",
         PanelKind::UvMaps => "uv_maps",
         PanelKind::VertexMaps => "vertex_maps",
+        PanelKind::Channels => "channels",
         PanelKind::CommandHistory => "command_history",
         PanelKind::VertexNormalTools => "vertex_normal_tools",
         PanelKind::Statistics => "statistics",

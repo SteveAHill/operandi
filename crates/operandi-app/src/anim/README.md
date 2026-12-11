@@ -15,6 +15,8 @@ are in core's [`anim/`](../../../operandi-core/src/anim/README.md).
   animation key here.
 - `channel_panel_ui.rs`, `channel_row.rs`: the channel panel and its
   value field.
+- `channels_list_ui.rs`: the Channels panel (spec CHL-xx), every channel
+  of the selected items on the shared tree list.
 - `channel_links_ui.rs`: Channel Links (driven and driver).
 - `clip_picker.rs`, `playblast_output.rs`, `anim_switch.rs`.
 - `playblast_alpha.rs`: transparent Playblast reads the posed 3D view's
@@ -22,7 +24,7 @@ are in core's [`anim/`](../../../operandi-core/src/anim/README.md).
 
 ## Testing
 
-`anim_ui_tests.rs`, `channel_panel_tests.rs`,
+`anim_ui_tests.rs`, `channel_panel_tests.rs`, `channels_list_ui_tests.rs`,
 `animated_scene_frames_tests.rs` (scrubbing a heavy imported shot). Run
 `scripts/check-fast.sh anim_ui`.
 

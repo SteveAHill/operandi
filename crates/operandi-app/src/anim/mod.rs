@@ -14,6 +14,9 @@ pub(crate) mod channel_links_ui;
 pub(crate) mod channel_panel_tests;
 pub(crate) mod channel_panel_ui;
 pub(crate) mod channel_row;
+pub(crate) mod channels_list_ui;
+#[cfg(test)]
+pub(crate) mod channels_list_ui_tests;
 pub(crate) mod clip_picker;
 pub(crate) mod physics_cache_bar;
 pub(crate) mod playback_clock;

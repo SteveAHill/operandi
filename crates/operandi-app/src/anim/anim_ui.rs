@@ -1154,6 +1154,12 @@ pub(crate) struct RowLight {
 }
 
 impl RowLight {
+    /// Its light: `None` for a static channel (the row's own None or
+    /// Constant by its default).
+    pub(crate) fn status(&self) -> Option<crate::form::status::ChannelStatus> {
+        self.status
+    }
+
     /// Gives the next row this light (None/Constant by `non_default` when
     /// the channel is static) and makes it keyable.
     pub(crate) fn apply(&self, non_default: bool) {

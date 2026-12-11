@@ -860,6 +860,11 @@ type icons and names; the selected rows darker with names in accent.
     in so its last column takes the leftover width and shrinks in narrow
     panels, the Name border drags down to 40 px, and cut-off cells show
     their full text in a hover tooltip. First used by Command History. [OP]
+  - *Channels panel exception (the maintainer, 2026-12-11):* the Channels
+    list follows the reference's columns, Name, Value, S, Source, so its
+    status-light column (headed "S") sits right of the value instead of
+    first (UIC-135). Clicking a light there only sets a key, never removes
+    one (unlike UIC-112); Remove Key is in the row's right-click menu. [ref]
 
 ### Panel-group tabs (above any list)
 - **UIC-155** When several panels share a slot, their tab names run along

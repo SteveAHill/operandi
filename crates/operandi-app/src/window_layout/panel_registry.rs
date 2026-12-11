@@ -65,6 +65,8 @@ pub enum PanelKind {
     VertexMaps,
     /// A Timeline hosted in the Lower Viewport.
     Timeline,
+    /// Every channel of the selected items (channels_list_ui.rs).
+    Channels,
     /// A tab whose kind a layout file names but this build doesn't have
     /// (LAY-49, UIC-209): an empty panel showing the name its group keeps
     /// at this index (`PanelGroup::missing`). Never offered by "+".
@@ -162,6 +164,12 @@ pub static REGISTRY: &[PanelType] = &[
         name: "Vertex Maps",
         category: Category::DataLists,
         draw: |a, ui, rect| a.vertex_maps_panel(ui, rect),
+    },
+    PanelType {
+        kind: PanelKind::Channels,
+        name: "Channels",
+        category: Category::DataLists,
+        draw: |a, ui, rect| a.channels_list_panel(ui, rect),
     },
     PanelType {
         kind: PanelKind::PresetBrowser,
@@ -634,6 +642,7 @@ mod tests {
             PanelKind::ImportStructure,
             PanelKind::RenderPasses,
             PanelKind::ToolProperties,
+            PanelKind::Channels,
         ] {
             assert_eq!(REGISTRY.iter().filter(|t| t.kind == kind).count(), 1);
         }
@@ -657,7 +666,8 @@ mod tests {
                 "Groups",
                 "Mesh Stack",
                 "UV Maps",
-                "Vertex Maps"
+                "Vertex Maps",
+                "Channels"
             ]
         );
     }
