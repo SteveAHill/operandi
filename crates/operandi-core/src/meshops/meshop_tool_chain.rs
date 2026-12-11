@@ -170,8 +170,6 @@ pub const FALLOFF_OPS: &[&str] = &[
     "deform.spline.item",
     "deform.transform.item",
     "deform.twist.item",
-    "deform.vortex.item",
-    "deform.weightInfluence.item",
     "deform.wrap.item",
     "detriangulate.meshop.item",
     "edge.bevel.item",

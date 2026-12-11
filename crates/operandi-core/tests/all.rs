@@ -206,6 +206,8 @@ mod cylinder_quad_grid;
 mod deform_finish;
 #[path = "deform_presets.rs"]
 mod deform_presets;
+#[path = "deformer_influence.rs"]
+mod deformer_influence;
 #[path = "delete_orphan_points.rs"]
 mod delete_orphan_points;
 #[path = "diagonal_redirect_spec.rs"]
