@@ -915,14 +915,14 @@ impl Operandi {
         }
     }
 
-    fn draw_dock_tree(
-        &mut self,
-        ui: &mut Ui,
-        tree: &mut egui_tiles::Tree<Pane>,
-        requests: &mut Requests,
-        count: usize,
+    /// The tiles of the dock tree to hide this frame: collapsed side
+    /// columns, floating side panels, views other than a maximised one,
+    /// a maximised panel's siblings, and splits or tab groups left empty.
+    fn dock_hidden_tiles(
+        &self,
+        tree: &egui_tiles::Tree<Pane>,
         maximized: Option<u32>,
-    ) {
+    ) -> Vec<egui_tiles::TileId> {
         let left = self.layouts.left_collapsed;
         let toolbox = left || self.is_floating(floating::Panel::Toolbox);
         let right = self.layouts.right_collapsed;
@@ -943,9 +943,6 @@ impl Operandi {
                                 if l.dir == egui_tiles::LinearDir::Horizontal
                         )
                 });
-        let collapsed_bar = self.toolbar_mode() == crate::toolbar_mode::ToolbarMode::Collapsed
-            && !self.is_floating(floating::Panel::Toolbox)
-            && tree.tiles.find_pane(&Pane::Toolbox).is_some();
         let mut hidden: Vec<_> = tree
             .tiles
             .iter()
@@ -1018,6 +1015,23 @@ impl Operandi {
             }
             hidden.extend(more);
         }
+        hidden
+    }
+
+    fn draw_dock_tree(
+        &mut self,
+        ui: &mut Ui,
+        tree: &mut egui_tiles::Tree<Pane>,
+        requests: &mut Requests,
+        count: usize,
+        maximized: Option<u32>,
+    ) {
+        let left = self.layouts.left_collapsed;
+        let right = self.layouts.right_collapsed;
+        let collapsed_bar = self.toolbar_mode() == crate::toolbar_mode::ToolbarMode::Collapsed
+            && !self.is_floating(floating::Panel::Toolbox)
+            && tree.tiles.find_pane(&Pane::Toolbox).is_some();
+        let hidden = self.dock_hidden_tiles(tree, maximized);
         for &id in &hidden {
             tree.tiles.set_visible(id, false);
         }

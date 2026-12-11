@@ -91,7 +91,6 @@
 176 crates/operandi-app/src/window_layout/toolbox.rs toolbox
 190 crates/operandi-app/src/window_layout/toolbox_form.rs draw_form
 192 crates/operandi-app/src/window_layout/toolbox_form.rs form_button
-187 crates/operandi-app/src/window_layout/views.rs draw_dock_tree
 217 crates/operandi-app/src/window_layout/workbench.rs workbench_run
 279 crates/operandi-core/src/cable/cable_build.rs build
 253 crates/operandi-core/src/cable/cable_bundle.rs expand
