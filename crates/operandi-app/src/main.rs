@@ -3644,6 +3644,8 @@ impl Operandi {
         self.kit_manager_dialogs(ctx);
         self.save_profile_dialog(ctx);
         self.selection_set_dialog(ctx);
+        // The Channels panel's and Properties tab's user channel dialogs.
+        self.channels_list_user_dialog(ctx);
         self.preset_dialog_window(ctx);
         self.set_position_dialog(ctx);
         self.vertex_dialog_window(ctx);

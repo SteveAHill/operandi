@@ -3,7 +3,7 @@
 //! Enable / Wireframe / Wireframe Color pick), Dimensions (CP-D08, meshes)
 //! and Notes (CP-D09); Assembly Redirect, Pick Walk, Tooltip, User Tag and
 //! per-item Drop Action (CP-A03, A04, A06, A08, A09); User Channels
-//! (CP-U01..04, v1 pick) and Tags (CP-T01..03, v1 pick). Each lives in
+//! (CP-U01..04, older files only; see rig_user_adopt.rs) and Tags (CP-T01..03, v1 pick). Each lives in
 //! `ItemCommon` and is edited through `ItemCommonEdit::Extra`, one undo
 //! step named after the row, on every selected item (IC-1, IC-2).
 //!
@@ -200,7 +200,8 @@ pub enum ChannelValue {
     None,
 }
 
-/// CP-U01..04: one user channel. Stored and edited only (no linking).
+/// CP-U01..04: one user channel as older files stored it; read only,
+/// moved to the rig's user channels on open (rig_user_adopt.rs).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UserChannel {
@@ -339,6 +340,10 @@ pub struct ItemExtras {
     pub user_tag: String,
     /// CP-A09: Assembly, Source, Destination; none = the top bar's.
     pub drop_actions: [Option<DropAction>; 3],
+    /// Older files only: user channels now live with the rig's
+    /// (`rig::UserChannel`, one store for the Properties tab and the
+    /// Channels panel). Opening a file moves these there
+    /// (rig_user_adopt.rs), so this stays empty afterwards.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<UserChannel>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -393,9 +398,6 @@ pub enum ExtraEdit {
     Tooltip(String),
     UserTag(String),
     DropAction(usize, Option<DropAction>),
-    AddChannel(UserChannel),
-    RemoveChannel(String),
-    ChannelValue(String, ChannelValue),
     /// Add or replace the tag of this type.
     SetTag(String, String),
     RemoveTag(String),
@@ -427,9 +429,6 @@ impl ExtraEdit {
             ExtraEdit::Tooltip(_) => "Tooltip",
             ExtraEdit::UserTag(_) => "User Tag",
             ExtraEdit::DropAction(..) => "Drop Action",
-            ExtraEdit::AddChannel(_) => "Add User Channel",
-            ExtraEdit::RemoveChannel(_) => "Remove User Channel",
-            ExtraEdit::ChannelValue(..) => "User Channel",
             ExtraEdit::SetTag(..) => "Tag",
             ExtraEdit::RemoveTag(_) => "Remove Tag",
         }
@@ -529,34 +528,6 @@ impl ItemCommon {
                 *x.drop_actions
                     .get_mut(*slot)
                     .ok_or("No such Drop Action slot")? = *a
-            }
-            ExtraEdit::AddChannel(ch) => {
-                ch.validate()?;
-                if x.channels.iter().any(|c| c.name == ch.name) {
-                    return Err(format!("A channel called {} already exists", ch.name));
-                }
-                if x.channels.len() >= 256 {
-                    return Err("Too many user channels".into());
-                }
-                x.channels.push(ch.clone());
-            }
-            ExtraEdit::RemoveChannel(name) => {
-                let before = x.channels.len();
-                x.channels.retain(|c| &c.name != name);
-                if x.channels.len() == before {
-                    return Err(format!("No channel called {name}"));
-                }
-            }
-            ExtraEdit::ChannelValue(name, v) => {
-                let ch = x
-                    .channels
-                    .iter_mut()
-                    .find(|c| &c.name == name)
-                    .ok_or_else(|| format!("No channel called {name}"))?;
-                if let ChannelValue::Text(t) = v {
-                    text_ok(t)?;
-                }
-                ch.set(v.clone())?;
             }
             ExtraEdit::SetTag(kind, value) => {
                 text_ok(value)?;

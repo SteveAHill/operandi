@@ -2069,6 +2069,8 @@ fn settle_document(
     crate::meshops::meshop_deformer_influence::retire_deformer_selections(&mut scene);
     // MSS-01: an op's own selection rows (older versions) become items.
     crate::meshop_selection_items::adopt_legacy(&mut scene);
+    // CHL-70: old item-extras user channels join the rig's user channels.
+    crate::rigging::rig_user_adopt::adopt_item_extras_channels(&mut scene);
     scene.validate()?;
     // TK-42: a reopened scene shows its curves at the saved time; edits
     // that were never keyed don't survive closing it.

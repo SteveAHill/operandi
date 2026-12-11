@@ -2646,6 +2646,8 @@ Linking (LP-30..32) is **not built**: Operandi has no item groups yet
   modes); Channel Name unique per item (letters, digits, spaces, _);
   numbers clamp to the limits, Integers round; Divider is a heading row.
   Stored and saved; nothing links them. No Edit User Channel rename yet.
+  (Superseded 2026-12-11 by CHL-70: one store with the rig's user
+  channels, which key and link.)
 - **LPROP-Q37 Tags.** Built-in Comment (multi-line) plus custom types
   typed in Add Tags; one tag per type; no tag-definition preferences.
 
@@ -11453,6 +11455,39 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   Channels, then an Options menu (Group by Item / Flat List, Show Merged)
   and the funnel last (UIC-132). Toggle labels are short words until the
   icon studio has icons for them.
+
+### User channels in the Channels panel (lane C, CHL-25, 70..78, 93, 94; provisional)
+
+- CHL-75: Edit User Channel is a small dialog (OK / Cancel, one undo step),
+  not a popover that applies each field as you commit it. "Remove Minimum /
+  Maximum Value" are the Use Minimum / Maximum checkboxes, unticked.
+- CHL-25 / CHL-26: Operandi has no separate transform items, so the
+  "(add user channel)" row sits only at the end of an item's node (merged:
+  the first item's), never under Position, Rotation or Scale, and there is
+  no row in Flat List (it has no nodes). New channels are always made on
+  the item.
+- CHL-70: the Default, Minimum and Maximum fields are plain numbers (angles
+  in radians, distances in metres, percentages 0 to 1), the units the
+  commands take; the tooltip says so. Unit-aware fields need the type to
+  change the row's unit while the dialog is open.
+- CHL-71: Types are Float, Distance, Angle, Percentage, Time, Integer,
+  Boolean, String and Divider (the v1 minimum plus Time, which the core
+  already has). Choice exists in core but is not offered yet.
+- CHL-73: RGB and RGBA need the float type; the commands (not only the
+  dialog) refuse anything else.
+- CHL-74 / CHL-24: String and Divider user channels are listed after the
+  number ones, not in creation order among them.
+- CHL-76: Change User Channel Type is for number channels only (String and
+  Divider can't change); it keeps the name, keys and place in the list.
+- CHL-77: Delete Channel on several channels runs one command per channel,
+  so it is one undo step per channel, not one in total (provisional).
+- #1103 (the Properties tab's Add User Channel box closed on every click):
+  fixed by CHL-70's one store: the tab's Add User Channel... now opens the
+  Channels panel's Create User Channel dialog, and its rows are the rig
+  user channels (each with a ✕ to delete it; a String's text is editable).
+  Older files' item-extras channels move to the rig's user channels on
+  open (spaces in a name become _, the old name stays the label).
+
 - CHL-103 (drag, provisional): only channel rows carry a drag; an item or
   Position/Rotation/Scale node row does not (dragging a node to bring all
   its channels is unbuilt). A drag from an unselected row brings only that

@@ -982,13 +982,17 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `min` (number): Minimum.
   - `max` (number): Maximum.
   - `default` (number): Default value.
+  - `type` (string): New value type for a number channel (CHL-76); it keeps its name and place.
+  - `removeMin` (boolean): Remove the minimum (CHL-75).
+  - `removeMax` (boolean): Remove the maximum (CHL-75).
 - **`operandi.rig.userChannelRemove`** — Delete a user channel, its keys and every link using it, one undo step (the status line says how many links went).
   - `item` (integer): Item id (default the active item).
   - `name` (string, required): Channel name.
 - **`operandi.rig.userChannelSet`** — Set a user channel's value (name.X for one component of a vector channel), one undo step; Auto Key keys it like any channel edit.
   - `item` (integer): Item id (default the active item).
   - `name` (string, required): Channel name.
-  - `value` (number, required): The value: percents 0–1, angles radians, true/false for a boolean.
+  - `value` (number): The value: percents 0–1, angles radians, true/false for a boolean.
+  - `text` (string): A String channel's text (instead of value).
 - **`operandi.channelSet.create`** — Create a channel set from the named or selected channels, one undo step; it becomes the current set and its panel shows over the 3D view.
   - `name` (string): Its name (default Channel Set).
   - `channels` (string): item:name,... (default the channel selection, UIC-119).

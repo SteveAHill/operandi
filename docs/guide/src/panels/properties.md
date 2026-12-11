@@ -19,7 +19,7 @@ mesh's own tabs, click the mesh in **Items** again.
 | **Surface** | Smoothing and other surface settings. |
 | **Display** | How the item draws in the 3D view. |
 | **Assembly** | Settings for the item's place in an assembly. |
-| **User Channels** | Channels you add yourself. |
+| **User Channels** | Channels you add yourself (**Add User Channel...**). They are the same channels the **Channels** panel lists, so you can key and link them; **✕** deletes one. |
 | **Tags** | Tags on the item. |
 
 An item imported from a USD file shows where it came from as a grey line

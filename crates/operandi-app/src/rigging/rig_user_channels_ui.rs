@@ -1,6 +1,8 @@
 //! The active item's rig user channels (RG-53) as sliders on the User
 //! Channels tab: an imported rig's controls (an arm angle, wings, landing
-//! gear) and the ones Add User Channel makes in the Channel Links window.
+//! gear) and the ones Add User Channel makes (this tab, the Channels
+//! panel or the Channel Links window): one store (CHL-70). Each has a ✕
+//! that deletes it; a String channel's text is a text field.
 //! The field is the channel panel's (channel_row.rs): a drag is live with
 //! the pointer locked (UIC-51), the release or a typed value on Enter is
 //! one undo step that Auto Key keys like any channel edit.
@@ -36,24 +38,34 @@ impl Operandi {
             };
             if u.ty == UserType::Divider {
                 ui.separator();
-                ui.strong(label);
+                ui.horizontal(|ui| {
+                    ui.strong(&label);
+                    remove_button(ui, item, u, &mut lines);
+                });
                 continue;
             }
             if u.ty == UserType::String {
                 ui.horizontal(|ui| {
                     crate::option_row::label(ui, &label).on_hover_text(&u.name);
-                    ui.label(&u.text);
+                    self.user_text_field(ui, item, u, &mut lines);
+                    remove_button(ui, item, u, &mut lines);
                 });
                 continue;
             }
-            for name in u.channel_names() {
+            let names = u.channel_names();
+            let last = names.len().saturating_sub(1);
+            for (i, name) in names.into_iter().enumerate() {
                 let part = name.strip_prefix(&u.name).unwrap_or("");
                 let key = ChannelKey::new(item, &name);
                 // UIC-112/119: the status light keys it; the label picks
                 // it for keying and for a channel set (CP-10).
                 self.anim_row_keys(std::slice::from_ref(&key), false);
                 crate::form::rows::row(ui, &format!("{label}{part}"), |ui| {
-                    self.channel_field(ui, &key, &mut lines)
+                    self.channel_field(ui, &key, &mut lines);
+                    // One ✕ per user channel, on its last component's row.
+                    if i == last {
+                        remove_button(ui, item, u, &mut lines);
+                    }
                 });
             }
         }
@@ -61,5 +73,61 @@ impl Operandi {
             self.execute(&l);
         }
         true
+    }
+
+    /// A String channel's text, committed on Enter or focus loss (UIC-51).
+    fn user_text_field(
+        &mut self,
+        ui: &mut Ui,
+        item: u64,
+        u: &operandi_core::rig::UserChannel,
+        lines: &mut Vec<String>,
+    ) {
+        let key = egui::Id::new(("rig-user-text", item, &u.name));
+        let mut text: String = ui.data_mut(|d| d.get_temp(key).unwrap_or_else(|| u.text.clone()));
+        let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(TEXT_WIDTH));
+        self.text_editors.insert(r.id);
+        crate::numeric_tab::register(ui, &r, Some(&text));
+        if r.changed() {
+            ui.data_mut(|d| d.insert_temp(key, text.clone()));
+        }
+        if r.lost_focus() {
+            ui.data_mut(|d| d.remove::<String>(key));
+            if crate::numeric_tab::accepted(&r) && text != u.text {
+                lines.push(format!(
+                    "operandi.rig.userChannelSet item:{item} name:{} text:{}",
+                    quoted(&u.name),
+                    quoted(&text)
+                ));
+            }
+        }
+    }
+}
+
+/// Width of a String channel's text field, points (matches the tab's
+/// other text rows).
+const TEXT_WIDTH: f32 = 120.;
+
+/// A command argument's text in one pair of quotes (none inside).
+fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('"', "'"))
+}
+
+/// The ✕ that deletes a user channel with its keys and links (CHL-77).
+fn remove_button(
+    ui: &mut Ui,
+    item: u64,
+    u: &operandi_core::rig::UserChannel,
+    lines: &mut Vec<String>,
+) {
+    if ui
+        .small_button("✕")
+        .on_hover_text("Delete this user channel, its keys and the links using it")
+        .clicked()
+    {
+        lines.push(format!(
+            "operandi.rig.userChannelRemove item:{item} name:{}",
+            quoted(&u.name)
+        ));
     }
 }
