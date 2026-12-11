@@ -11141,8 +11141,8 @@ Emboss press (SF-25). 75 of the 146 reference cases match
 ## Edge Bevel Mitering Offset round a corner cap (research note EBV-01..06, 2026-12-11, branch edge-bevel-miter-cap-ring)
 
 - Built: EBV-03/06 (the ring also goes round the cap closing a strip's end where four or more polygons meet: one band in each polygon bordering it, the cap unchanged), EBV-05 (a strip's far cap too). EBV-01/02 (the caps themselves) already held. V4, V5 and T4 match point and polygon counts with mitering on and off.
-- **EBV-Q1** Two bevelled edges meeting at a cube corner (T3) with mitering: 17 points and 13 polygons here against the reference's 17 and 14 (its bands meet along a mitre diagonal). *Open.*
-- **EBV-Q2** Square/Sharp at a four-polygon corner with mitering: 18 points and 15 polygons here against 17 and 14. *Open.*
+- Built: EBV-04 (two strips meeting at a corner share an edge; with mitering their bands meet on a mitre edge from the shared corner to the bands' inset corner) and Square/Sharp at a four-polygon corner (the old point stays as the strip's middle point, no cap). T3 and V4 Square/Sharp match the reference counts.
+- **EBV-Q1** Round Level above 0 at a cap corner, three or more bevelled edges at one corner, and Width mode's distance rule weren't measured. *Provisional.*
 
 ## Setup toolset gaps (MISSING-TOOLS 2026-11-23, branch setup-toolset-gaps)
 

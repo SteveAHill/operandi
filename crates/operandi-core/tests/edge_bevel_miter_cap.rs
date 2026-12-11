@@ -166,3 +166,69 @@ fn two_strips_and_a_far_cap_share_one_ring() {
         (19, 17, [0, 0, 0, 3, 11, 3])
     );
 }
+
+/// T3: a cube's vertical edge and the top edge beside it: the strips share
+/// one edge (no cap), and the bands meet on a mitre in the front polygon.
+#[test]
+fn two_strips_at_a_cube_corner_mitre_their_bands() {
+    let mut points = POINTS[..8].to_vec();
+    points[6][1] = 0.5;
+    points[7][1] = 0.5;
+    let cube = solid(
+        &points,
+        &[
+            &[0, 1, 2, 3],
+            &[4, 6, 5, 7],
+            &[2, 1, 6, 4],
+            &[3, 2, 4, 7],
+            &[1, 0, 5, 6],
+            &[0, 3, 7, 5],
+        ],
+    );
+    let edges = [EDGE, (4, 7)];
+    assert_eq!(
+        counts(&bevel(&cube, &edges, 0.)),
+        (11, 8, [0, 0, 0, 0, 6, 2])
+    );
+    let out = bevel(&cube, &edges, MITERING);
+    assert_eq!(counts(&out), (17, 14, [0, 0, 0, 0, 12, 2]));
+    // The mitre: from the strips' shared corner to the bands' inset corner.
+    let at = |q: [f64; 3]| {
+        let q = DVec3::from_array(q);
+        out.vertices
+            .iter()
+            .position(|p| p.distance(q) < 1e-9)
+            .unwrap() as u32
+    };
+    let (a, b) = (at([0.391, 0.391, 0.5]), at([0.33, 0.33, 0.5]));
+    assert!(out.edges().contains(&(a.min(b), a.max(b))));
+}
+
+/// V4 with the Square shape: the old point stays as the strip's middle
+/// point, no cap, and the top bands run up to it.
+#[test]
+fn square_keeps_the_point_at_a_four_polygon_corner() {
+    for shape in [EdgeBevelShape::Square, EdgeBevelShape::Sharp] {
+        let settings = EdgeBevelSettings {
+            width: INSET,
+            rows: 1,
+            depth: 100.,
+            chamfer: false,
+            options: EdgeBevelOptions {
+                support: MITERING,
+                shape,
+                ..Default::default()
+            },
+        };
+        let out = edge_bevel_with(&v4(), &[EDGE], &settings, None)
+            .unwrap()
+            .mesh;
+        out.validate().unwrap();
+        assert_eq!(counts(&out), (17, 14, [0, 0, 0, 0, 12, 2]), "{shape:?}");
+        assert!(
+            out.vertices
+                .iter()
+                .any(|p| p.distance(DVec3::splat(0.5)) < 1e-12)
+        );
+    }
+}
