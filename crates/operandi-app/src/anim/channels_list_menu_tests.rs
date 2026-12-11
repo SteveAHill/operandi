@@ -333,3 +333,15 @@ fn the_panel_keys_never_clash_with_app_wide_keys() {
     }
     assert!(crate::input_map_editor::warnings(&rows, &extras).is_empty());
 }
+
+#[test]
+fn a_locked_row_is_greyed_in_the_value_cell() {
+    let (mut a, id) = app();
+    let x = ChannelKey::new(id, "pos.X");
+    assert_eq!(
+        crate::anim::channel_value_editors::refusal(&a.editor.scene, &x),
+        None
+    );
+    choose(&mut a, Entry::LockToggle, &k(id, "pos.X"));
+    assert!(crate::anim::channel_value_editors::refusal(&a.editor.scene, &x).is_some());
+}

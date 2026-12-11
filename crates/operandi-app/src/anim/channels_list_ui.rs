@@ -19,10 +19,10 @@
 //!   removes (CHL-64, UIC-30..32). Value uses the shared channel field
 //!   with drag-scrubbing off (CHL-58, CHL-121).
 //!
-//! The right-click menu is in channels_list_menu.rs (CHL-80..95).
+//! Value cells live in channel_value_editors.rs; the right-click menu is
+//! in channels_list_menu.rs (CHL-80..95).
 //!
-//! Not here yet (other files, see the spec's v1 scope CHL-120): value
-//! editors for text/enum/item links, user channel rows and dialogs, drag and drop, Group Members (CHL-13), Show All (CHL-28: no
+//! Not here yet (other files, see the spec's v1 scope CHL-120): user channel rows and dialogs, Group Members (CHL-13), Show All (CHL-28: no
 //! internal channels are listed today), the Source column (CHL-42).
 use crate::form::status::ChannelStatus;
 use crate::tree_list::{
@@ -48,8 +48,6 @@ const VALUE_WIDTH: f32 = 110.;
 const S_WIDTH: f32 = 22.;
 /// The Source column's starting width (it fills what's left).
 const SOURCE_WIDTH: f32 = 60.;
-/// Values closer than this read as equal for "(mixed)" (CHL-31).
-const SAME_VALUE: f64 = 1e-9;
 
 pub(crate) fn spec() -> TreeSpec {
     TreeSpec {
@@ -140,6 +138,12 @@ pub(crate) fn listed_channels(scene: &operandi_core::Scene, id: u64) -> Vec<Stri
     let mut out = animation::keyable_channels(scene, id);
     if scene.item(id).is_none() {
         return out;
+    }
+    // Text and divider user channels hold no number, so they aren't keyable.
+    for u in scene.animation.rig.user.iter().filter(|u| u.item == id) {
+        if !u.ty.numeric() {
+            out.push(u.name.clone());
+        }
     }
     for c in channels::TABLES.iter().flat_map(|t| t.iter()) {
         let settable_only = matches!(c.ty, ChannelType::Text | ChannelType::ItemRef);
@@ -387,6 +391,8 @@ impl Rows<'_> {
             first.channel
         ));
         row.fixed = true;
+        // CHL-97..99: locked, driven and divider rows draw greyed.
+        row.style.dimmed = crate::anim::channel_value_editors::greyed(self.scene, &keys);
         self.rows.push(row);
         self.what.push(RowFor::Channel(keys));
     }
@@ -516,21 +522,9 @@ impl Hooks<'_> {
                 .layout(Layout::left_to_right(Align::Center)),
         );
         child.set_clip_rect(rect.intersect(ui.clip_rect()));
-        let s = &self.app.editor.scene;
-        let values: Vec<Option<f64>> = keys.iter().map(|k| animation::read(s, k)).collect();
-        let mixed = values.windows(2).any(|w| match (w[0], w[1]) {
-            (Some(a), Some(b)) => (a - b).abs() > SAME_VALUE,
-            (a, b) => a.is_some() != b.is_some(),
-        });
-        if mixed {
-            child.weak("(mixed)");
-            return;
-        }
-        let mut lines = std::mem::take(&mut self.lines);
-        // CHL-58: no scrubbing here; click to type.
-        self.app
-            .channel_field_with(&mut child, &keys[0], &mut lines, false);
-        self.lines = lines;
+        // CHL-50..57: each type shows and edits its own way.
+        let lines = self.app.channel_value_cell(&mut child, keys);
+        self.lines.extend(lines);
     }
 }
 
@@ -569,6 +563,18 @@ impl TreeHooks<u32> for Hooks<'_> {
             }
             _ => {}
         }
+    }
+
+    /// CHL-103: a drag from a channel row's name carries its channels to
+    /// the Schematic or the Groups list.
+    fn outward_drag(&mut self, key: u32, response: &Response) -> bool {
+        let Some(keys) = self.keys.get(&key) else {
+            return false;
+        };
+        let drag =
+            crate::anim::channels_list_drag::payload(keys, &self.app.editor.anim.selected_channels);
+        response.dnd_set_drag_payload(drag);
+        true
     }
 }
 
@@ -707,14 +713,14 @@ impl Operandi {
         };
         let events = tree_list::show(ui, &spec, &mut state, &rows, &mut hooks, &mut editors);
         let (mut lines, chosen) = (hooks.lines, hooks.chosen);
-        self.text_editors = editors;
+        // Keep the text fields the value cells registered while drawing.
+        self.text_editors.extend(editors);
         self.channels_list.tree = state;
         for event in events {
             lines.extend(self.channels_list_event(event));
         }
-        for l in lines {
-            self.execute(&l);
-        }
+        crate::anim::channels_list_drag::ghost(ui.ctx(), &self.editor.anim.selected_channels);
+        self.channels_list_run(lines);
         if let Some(action) = chosen {
             self.channels_menu_run(action);
         }

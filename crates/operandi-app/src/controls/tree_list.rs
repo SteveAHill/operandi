@@ -691,6 +691,13 @@ pub(crate) trait TreeHooks<K> {
         false
     }
     fn empty_menu(&mut self, _ui: &mut Ui) {}
+    /// Opt-in outward drag (UIC-154, CHL-103): a drag that starts on a
+    /// row's name may carry something to another panel. The hook sets an
+    /// egui DnD payload on `response` (`dnd_set_drag_payload`) and returns
+    /// true; the list then does not start its own row drag (reorder).
+    fn outward_drag(&mut self, _key: K, _response: &Response) -> bool {
+        false
+    }
 }
 
 /// View state of one list (not part of the document, not undone).
@@ -1819,7 +1826,16 @@ fn row_actions<K: Copy + Eq + Hash + Debug + 'static>(
             events.push(TreeEvent::DoubleClick(row.key));
         }
     }
-    if response.drag_started() && row.draggable && state.sweep.is_none() {
+    let from_name = response
+        .interact_pointer_pos()
+        .is_some_and(|p| name_cell.contains(p));
+    if response.drag_started()
+        && state.sweep.is_none()
+        && from_name
+        && hooks.outward_drag(row.key, response)
+    {
+        // The hook set the payload: another panel takes the drop.
+    } else if response.drag_started() && row.draggable && state.sweep.is_none() {
         let keys = if row.selected != Selected::No {
             selected_order.clone()
         } else {
