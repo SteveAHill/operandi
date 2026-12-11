@@ -241,7 +241,8 @@ module. Toolbar, page selector, popups and command sending stay in
 `rigging/`. Core layout code is unchanged; the canvas uses its `Metrics`
 so ports land where the layout put them.
 
-**5. One window.** (Needs Q1-Q4.) New `PanelKind` for the one window. A
+**5. One window.** (Q1-Q4 answered in section 7; key bindings to go up
+a level still pending.) New `PanelKind` for the one window. A
 bar at the top shows where you are (for example `Scene › Workspace` or
 `Scene › Materials › Wood group › Grain graph`); click a part to go back
 up. Double-click a graph layer box in a material to step into it. Each
@@ -278,25 +279,41 @@ text mentions the old windows, and the user guide page for the window
 
 ## 7. Questions for the maintainer (answer before step 5)
 
-Each has a recommendation; build the recommended one marked provisional if
-there is no answer yet.
+Q1-Q4 are answered (Jason, 2026-12-09); the answers are under each
+question. Q5 is still open: build its recommendation, marked provisional.
+
+Jason's overall answer: one window. The Node View, the Schematic and the
+material graph all become one Schematic editor. Leave room for future
+graph types (procedural modelling, for example) as new levels, but don't
+build them in this job.
 
 - **Q1. Window name.** "Schematic" (what the rig view is called today and
   what users will look for) or a new plain name such as "Graph"?
   *Recommend: Schematic.* The menus' "Node View" item stays and opens the
   Schematic at the material level.
+  **Answered (Jason, 2026-12-09): Schematic.**
 - **Q2. Navigation.** The Schematic follows your navigation preset (as you
   decided earlier: same as the flat 3D views); the Node View uses wheel to
   zoom and drag on empty space to pan. One window needs one way.
   *Recommend: the navigation preset everywhere, plus wheel zoom, which
   both already do.*
+  **Answered (Jason, 2026-12-09): the same pan, zoom, click and marquee
+  selection at every level, read-only graphs included. Marquee is
+  required.** Marquee isn't built yet (SC-Q12); it is a new behaviour, so
+  it doesn't go in steps 1-4, which change nothing a user sees.
 - **Q3. Moving between levels.** *Recommend:* the bar at the top to go
   up, double-click to go in. Should a key go up one level too (for
   example Backspace)? *Recommend: yes, as provisional.*
+  **Answered (Jason, 2026-12-09): double-click to go in, a breadcrumb bar,
+  and a key to go back up.** The exact key bindings are pending the
+  maintainer's confirmation before step 5; until then they are
+  provisional.
 - **Q4. More than one at once.** Should you be able to have two of these
   panels open (say rig on one screen, a material on another), each at its
   own level? *Recommend: yes, like 3D views; costs little once the panel
   is one kind.*
+  **Answered (Jason, 2026-12-09): yes**, for example a material graph in
+  one and a rig graph in another.
 - **Q5. Materials in the scene level.** Showing an item's material as a
   node at the scene level that you double-click into is the start of
   "connect anything". *Recommend: not in this job; next stage of the
