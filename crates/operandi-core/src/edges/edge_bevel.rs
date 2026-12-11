@@ -225,6 +225,10 @@ pub fn edge_bevel_geometry_weighted(
     edge_bevel_with(mesh, edges, &settings, weights).map(|r| (r.mesh, r.strip_edges))
 }
 
+/// Most Segments (rows across the strip) a field accepts. Memory is
+/// guarded separately: rows x selected edges must fit the mesh size limit.
+pub const MAX_ROWS: u32 = 1024;
+
 /// Edge Bevel / Edge Chamfer with every option.
 pub fn edge_bevel_with(
     mesh: &Mesh,
@@ -243,13 +247,13 @@ pub fn edge_bevel_with(
     } = *settings;
     if !width.is_finite()
         || width < 0.
-        || !(1..=64).contains(&rows)
+        || !(1..=MAX_ROWS).contains(&rows)
         // DT-21 (measured): Depth has no limit either way; the bulge grows
         // in a straight line with it, and a negative one bends inward.
         || !depth.is_finite()
     {
         return Err(format!(
-            "{what} needs a nonnegative width, 1–64 rows and a finite Depth"
+            "{what} needs a nonnegative width, 1–{MAX_ROWS} rows and a finite Depth"
         ));
     }
     if settings.options.use_material && settings.options.material.trim().is_empty() {
@@ -260,6 +264,11 @@ pub fn edge_bevel_with(
     let selected: BTreeSet<(u32, u32)> = edges.iter().map(|&(a, b)| edge_key(a, b)).collect();
     if selected.is_empty() {
         return Err(format!("Select edges for {what}"));
+    }
+    // Each selected edge makes about `rows` polygons.
+    let added = selected.len().saturating_mul(rows as usize);
+    if added.saturating_add(mesh.faces.len()) > crate::MAX_MESH_ELEMENTS {
+        return Err(format!("{what}: Segments would make the mesh too large"));
     }
     let support = settings.options.support;
     if !support.is_finite() || support < 0. {

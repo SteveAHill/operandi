@@ -1787,7 +1787,7 @@ fn edge_bevel_form(
     let corner_shape = "Square and Sharp ignore this; they always run through the original edge";
     // Segments (the tester, 2026-11-25, Round Level replaced by Segments;
     // counting fixed by the maintainer, 2026-11-26): the rows of polygons
-    // across the strip, 1 to 64, 1 being one flat strip. Edge Chamfer's
+    // across the strip, 1 to 1024, 1 being one flat strip. Edge Chamfer's
     // Segments always counted this way (EBC-D-02), so the two tools and
     // their scripts agree. Round Level L is 2·L rows (EBC-B3-02); scripts
     // can still set `level`.
@@ -1795,8 +1795,8 @@ fn edge_bevel_form(
         whole(
             "chamfer_segments",
             "Segments",
-            (1., 64.),
-            "Segments requires an integer from 1 to 64",
+            (1., f64::from(operandi_core::edge_bevel::MAX_ROWS)),
+            "Segments requires an integer from 1 to 1024",
             |p| p.chamfer.segments as f64,
             |p, n| p.chamfer.segments = n,
         )
