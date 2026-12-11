@@ -35,9 +35,9 @@ pub(crate) struct GraphWindow {
     pub(crate) reveal: bool,
     /// Editing a Material Group's node view (node_edit_ui.rs).
     pub(crate) board: crate::node_edit_ui::BoardState,
-    /// The graph canvas's gesture between frames (node_graph_canvas.rs).
-    /// Its view stays `pan` and `zoom`, which the board shares, until the
-    /// board moves onto the canvas too (One Schematic step 3).
+    /// The canvas's gesture between frames, for the graph
+    /// (node_graph_canvas.rs) or the board (node_board_canvas.rs),
+    /// whichever the window shows. Their view is `pan` and `zoom`.
     pub(crate) canvas: crate::node_canvas::gesture::CanvasState,
 }
 

@@ -12,6 +12,8 @@ pub(crate) mod geometry;
 pub(crate) mod geometry_tests;
 pub(crate) mod gesture;
 #[cfg(test)]
+pub(crate) mod gesture_options_tests;
+#[cfg(test)]
 pub(crate) mod gesture_tests;
 pub(crate) mod model;
 pub(crate) mod nav;
@@ -19,6 +21,8 @@ pub(crate) mod nav;
 pub(crate) mod nav_tests;
 pub(crate) mod paint;
 pub(crate) mod style;
+#[cfg(test)]
+pub(crate) mod style_tests;
 pub(crate) mod view;
 #[cfg(test)]
 pub(crate) mod view_tests;

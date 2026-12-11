@@ -116,6 +116,7 @@ fn pointer_frame(ui: &Ui, response: &Response) -> PointerFrame {
         secondary_clicked: response.secondary_clicked(),
         hovered: response.hovered(),
         focused: response.has_focus(),
+        over_area: ui.ctx().is_pointer_over_area(),
         ..PointerFrame::default()
     };
     ui.input(|i| PointerFrame {
@@ -138,10 +139,12 @@ fn overlay(geo: &ScreenGeometry, input: &CanvasInput, preview: &Preview, hover: 
             let Some(start) = geo.port_pos(from) else {
                 return Overlay::None;
             };
-            let refused = hover
-                .port
-                .as_ref()
-                .is_some_and(|to| to != from && !(input.accepts)(from, to));
+            // Only while the pointer is over the canvas (`hover` is empty
+            // otherwise), and never over a port that ignores drops (D2).
+            let refused = hover.port.is_some()
+                && geo
+                    .drop_port_at(*at)
+                    .is_some_and(|to| &to != from && !(input.accepts)(from, &to));
             Overlay::Wire {
                 from: start,
                 side: from.side,

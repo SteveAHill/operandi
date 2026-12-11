@@ -9,9 +9,10 @@ selection, style and navigation, and turns what the canvas reports into
 its existing commands.
 
 This area is the base: it uses only egui. `nodes/` and `rigging/` use it,
-never the other way round. The read-only Node Material graph draws
-through it (`nodes/node_graph_canvas.rs`, handoff step 2); the board and
-the Schematic follow in steps 3-4. Until then its `mod` line in
+never the other way round. The read-only Node Material graph
+(`nodes/node_graph_canvas.rs`, handoff step 2) and the editable Node View
+board (`nodes/node_board_canvas.rs`, step 3) draw through it; the
+Schematic follows in step 4. Until then its `mod` line in
 `main.rs` carries an `expect(dead_code)` for the parts nothing uses yet,
 which fails the build once it is no longer needed.
 
@@ -51,9 +52,19 @@ which fails the build once it is no longer needed.
   `CanvasState::cancel`.
 - Escape cancels (instead of dropping) only with `escape_cancels`, which
   no editor turns on yet (a behaviour change waiting for the maintainer).
+- The board's options (all off by default): `edit_any_button` (every
+  button moves and wires), `PortDrag::Pan`, `Port::drops_ignored`
+  (letting go there is letting go on empty space), `PortPick::OutputsFirst`,
+  `DragHit::Started` (hit-test and grab where egui starts the drag, past
+  its click distance), `KeyFocus::HoveredOrFocusedOffAreas`, and paint
+  options for stubs, output dots, label padding and the wire being drawn.
+  The canvas reads Delete and Backspace without consuming them; the board
+  consumes them itself after its value fields, so a field being typed in
+  keeps its keys.
 
 ## Testing
 
 `view_tests.rs`, `geometry_tests.rs`, `nav_tests.rs`, `gesture_tests.rs`
-(gestures frame by frame without egui) and `canvas_tests.rs` (real egui
-input, and drawing odd models).
+(gestures frame by frame without egui), `gesture_options_tests.rs` (the
+board's options, each on and off), `style_tests.rs` and `canvas_tests.rs`
+(real egui input, and drawing odd models).

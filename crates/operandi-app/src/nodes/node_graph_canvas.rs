@@ -162,6 +162,7 @@ fn ports(sockets: Vec<String>, side: Side) -> impl Iterator<Item = Port> {
         y: ROWS_TOP + ROW_H * (k as f32 + 0.5),
         colour: theme::text(),
         drag: PortDrag::None,
+        ..Port::default()
     })
 }
 

@@ -6,7 +6,12 @@ animation graph editor (curves over time).
 
 ## Start here
 
-- `node_edit_ui.rs`: editing a node view.
+- `node_edit_ui.rs`: editing a node view: its state, menu, value cells
+  and the commands its gestures end in.
+- `node_board_canvas.rs`: the editable Node View board on the shared
+  node canvas (`node_canvas/`), with its own style preset. It builds the
+  canvas model from core's `Board` each frame, draws the value cells and
+  padlocks itself, and turns canvas events into `BoardAction`s.
 - `node_material_ui.rs`: Node Materials and the Node View as a docked
   panel.
 - `node_graph_canvas.rs`: the read-only Node Material graph on the
@@ -18,7 +23,11 @@ animation graph editor (curves over time).
 
 ## Testing
 
-`node_edit_ui_tests.rs`, `node_graph_canvas_tests.rs` (the graph's
+`node_board_canvas_tests.rs` (the board's look at three zooms and 37
+scripted gestures through real egui input, recorded in
+`node_board_canvas_shapes.txt` and `node_board_canvas_gestures.txt`;
+rerun with `OPERANDI_RECORD_BOARD=1` only when the board is meant to
+change), `node_edit_ui_tests.rs`, `node_graph_canvas_tests.rs` (the graph's
 look is a recorded shape list, `node_graph_canvas_shapes.txt`; rerun with
 `OPERANDI_RECORD_GRAPH_SHAPES=1` only when the look is meant to change),
 `node_material_ui_tests.rs`,
