@@ -480,9 +480,48 @@ struct PanelPopovers {
     mesh_constraint_entered: bool,
 }
 
-struct Operandi {
+// Declare session defaults with their fields so adding app state does not
+// require maintaining a second field list in the launch code.
+macro_rules! operandi_state {
+    (
+        ($($parameter:ident: $parameter_type:ty),* $(,)?);
+        $(
+            $(#[doc = $doc:literal])*
+            $(#[cfg($condition:meta)])?
+            $field:ident: $field_type:ty $(= $initial:expr)?,
+        )*
+    ) => {
+        struct OperandiState {
+            $(
+                $(#[doc = $doc])*
+                $(#[cfg($condition)])?
+                $field: $field_type,
+            )*
+        }
+
+        impl OperandiState {
+            fn initial_state($($parameter: $parameter_type),*) -> Self {
+                Self {
+                    $(
+                        $(#[cfg($condition)])?
+                        $field: operandi_state!(@initial $($initial)?),
+                    )*
+                }
+            }
+        }
+    };
+    (@initial $value:expr) => { $value };
+    (@initial) => { Default::default() };
+}
+
+operandi_state! {
+    (
+        environment: app_environment::AppEnvironment,
+        commands: std::rc::Rc<command_handlers::Commands>,
+        online: online_library::OnlineLibrary,
+    );
     /// Every command and its handler (command_handlers.rs).
-    commands: std::rc::Rc<command_handlers::Commands>,
+    commands: std::rc::Rc<command_handlers::Commands> = commands,
     /// The kit commands registered in `commands` (kit_command_run.rs).
     kits: kit_command_run::KitsLoaded,
     /// The install dialog and the Kit Manager (kit_manager.rs).
@@ -538,7 +577,7 @@ struct Operandi {
     whole_mesh_basis_memo: viewport::BaseMemo<Option<[usize; 3]>>,
     /// Take the resident path without a GPU (benchmarks and tests).
     force_resident: bool,
-    environment: app_environment::AppEnvironment,
+    environment: app_environment::AppEnvironment = environment,
     bevel_ui: bevel_panel::BevelUi,
     profile_browser: profile_browser::ProfileBrowser,
     profile_library: profile_library::ProfileLibrary,
@@ -567,9 +606,9 @@ struct Operandi {
     /// A turning view (view_nav.rs).
     view_motion: Option<view_nav::Motion>,
     /// LCK-25 Show Locked Mesh Items: locked geometry in its own colour.
-    show_locked: bool,
+    show_locked: bool = true,
     /// View ▸ Show Falloffs: tint points by falloff weight (FO-06).
-    show_falloffs: bool,
+    show_falloffs: bool = true,
     /// FO-05: the next press off the handles draws the geometric falloff
     /// (armed when one is chosen, or by its Draw button).
     falloff_draw_armed: bool,
@@ -583,13 +622,13 @@ struct Operandi {
     path_drag_base: Option<Vec<glam::DVec3>>,
     saved: Scene,
     path: Option<PathBuf>,
-    status: String,
+    status: String = "Ready · New Mesh to begin".into(),
     /// "Operandi crashed last time. Report it?" (bug_report.rs).
     crash_prompt: bug_report::CrashPrompt,
     /// Help > Check for Updates and the launch check (update_check.rs).
     update_check: update_check::UpdateCheck,
     /// Online libraries in the preset browser (online_library.rs).
-    online: online_library::OnlineLibrary,
+    online: online_library::OnlineLibrary = online,
     bridge_ui: bridge_panel::BridgeUi,
     fields: BTreeMap<String, String>,
     confirmed_fields: BTreeMap<String, String>,
@@ -652,7 +691,7 @@ struct Operandi {
     bevel_dragged: bool,
     /// Does a handle drag after a released one start a new bevel?
     /// `BEVEL_REDRAG_STACKS`; a field so tests can try both.
-    bevel_redrag_stacks: bool,
+    bevel_redrag_stacks: bool = BEVEL_REDRAG_STACKS,
     set_material: Option<polygon_material_dialog::SetMaterialDialog>,
     align_notice: Option<polygon_align::AlignNotice>,
     /// A failed Save or Open, shown as a dialog (title, reason) until OK:
@@ -671,23 +710,23 @@ struct Operandi {
     /// Edit tab Subdivide/UnSubdivide/Freeze dialogs and saved settings.
     subdivide_ui: subdivide_ui::SubdivideUi,
     unify_count: Option<usize>,
-    scene_fraction: f32,
+    scene_fraction: f32 = 0.5,
     layout_capture: Option<layout::Capture>,
     /// The last press on a side bar's resize line and when: a second one
     /// soon after is a double-click, which collapses that bar.
     last_edge_press: Option<(layout::Divider, f64, Pos2)>,
-    scene_divider_rect: Rect,
+    scene_divider_rect: Rect = Rect::NOTHING,
     scene_focus_tab: Option<panel_registry::PanelKind>,
     visible_scene_lists: BTreeMap<panel_registry::PanelKind, Rect>,
-    scene_available_height: f32,
-    upper_frame: panel_registry::PanelGroup,
+    scene_available_height: f32 = 1.,
+    upper_frame: panel_registry::PanelGroup = Self::upper_sidebar_tabs(),
     /// Shading tab state: selected rows, expanded rows, drags (not saved).
     shading: shading_panel::ShadingPanel,
     /// The Properties panel's chosen category tab, and its tab rects (tests).
     properties_tab: String,
     properties_tab_rects: Vec<Rect>,
-    lower_frame: panel_registry::PanelGroup,
-    scene_rect: Rect,
+    lower_frame: panel_registry::PanelGroup = Self::lower_sidebar_tabs(),
+    scene_rect: Rect = Rect::NOTHING,
     scene_rows: BTreeMap<u64, Rect>,
     /// The Items list's rows as last drawn, for drops from the 3D view (#55).
     items_drawn_rows: Vec<tree_list::TreeRow<items_tree::ItemKey>>,
@@ -741,19 +780,19 @@ struct Operandi {
     item_fields: BTreeMap<String, String>,
     item_field_owner: Option<(u64, operandi_core::scene::Transform)>,
     prompt_focused: bool,
-    tool_properties_open: bool,
+    tool_properties_open: bool = true,
     /// Tool Properties' share of the left panel body (`tool_split`).
-    tool_split: f32,
+    tool_split: f32 = tool_split::DEFAULT_FRACTION,
     /// The tool the take-over last applied for (`tool_split::activated`).
     tool_split_seen: Option<&'static str>,
     /// The left panel body height last drawn, for divider drags.
-    tool_split_total: f32,
+    tool_split_total: f32 = 1.,
     /// The shortest the tool drawer may be: what its tab strip needs.
-    tool_list_min: f32,
+    tool_list_min: f32 = tool_split::LIST_MIN_HEIGHT,
     /// The three-mode tool bar's hover strip (toolbar_mode.rs).
     toolbar: toolbar_mode::ToolbarState,
     /// The tool list / Tool Properties divider's grab rect and layer.
-    tool_divider_rect: Rect,
+    tool_divider_rect: Rect = Rect::NOTHING,
     tool_divider_layer: Option<egui::LayerId>,
     category: toolbox::Category,
     /// The Create panel utility in use (Paste Tool, Ruler, Align…), if any.
@@ -766,7 +805,7 @@ struct Operandi {
     /// DPM-11: each draw tool's last Mode (Add/Edit/Delete/Insert), and
     /// the Tube's current point (SPEC-DRAW-POINT-MODE).
     point_modes: draw_tools::PointModes,
-    /// Create panel groups folded shut, by title.
+    /// Create panel groups folded shut, by title. They all start open.
     create_folded: std::collections::BTreeSet<String>,
     /// The Duplicate tools' source bounds for their handles, remembered
     /// per base mesh (duplicate_view.rs).
@@ -807,7 +846,7 @@ struct Operandi {
     /// on its worker, and whether Remesh... last ran Voxel (remesh_dialog.rs).
     remesh: Option<remesh_dialog::RemeshDialog>,
     remesh_job: Option<remesh_dialog::RemeshJob>,
-    remesh_last_voxel: bool,
+    remesh_last_voxel: bool = true,
     /// A kit importer's options dialog, and its import running on a worker
     /// (kit_import_ui.rs).
     kit_import_ask: Option<kit_import_ui::KitImportAsk>,
@@ -892,7 +931,7 @@ struct Operandi {
     toolbox_rects: BTreeMap<String, Rect>,
     /// Toolbox and toolbar forms, shipped and the user's (layouts stage 3,
     /// form/command_form.rs).
-    forms: form::command_form::FormStore,
+    forms: form::command_form::FormStore = toolbox_form::shipped_store(None),
     /// Where each form command button was drawn last frame, by its command
     /// line (tests find buttons by line, toolbox_form.rs).
     form_rects: BTreeMap<String, Rect>,
@@ -934,7 +973,7 @@ struct Operandi {
     held_panel: Option<file_chooser::HeldAnswer>,
     pending: Option<FileAction>,
     allow_close: bool,
-    ground_axes: bool,
+    ground_axes: bool = true,
     /// Orbit Selected's last pivot (orbit_selected.rs).
     orbit_pivot_memo: Option<Box<orbit_selected::PivotMemo>>,
     viewport_preferences: viewport_preferences::ViewportPreferences,
@@ -948,7 +987,7 @@ struct Operandi {
     /// Original-compatible A1: the active tool's handle zoom (see
     /// `Camera::handle_zoom`) as `handles` last found it; 1 with A1 off.
     /// Point squares drawn with those handles use it.
-    handle_zoom: std::cell::Cell<f32>,
+    handle_zoom: std::cell::Cell<f32> = std::cell::Cell::new(1.),
     /// #40: where the live tool's arrows start, in world space, as
     /// `handles` last placed them; axis drags track the pointer along it.
     handle_origin: std::cell::Cell<Option<DVec3>>,
@@ -999,7 +1038,7 @@ struct Operandi {
     /// The Snaps and Precision panel is open (snaps_panel.rs).
     snaps_open: bool,
     /// The preset browser (preset_browser.rs), boxed: Operandi is big.
-    preset_browser: Box<preset_browser::PresetBrowser>,
+    preset_browser: Box<preset_browser::PresetBrowser> = Self::start_preset_browser(),
     /// The running Snaps and Precision preset and the action context it
     /// replaced.
     snap_preset: Option<(SnapPreset, ActionContext)>,
@@ -1036,8 +1075,8 @@ struct Operandi {
     awake: render_preferences::Awake,
     autosave: undo_autosave::Autosave,
     axes: bool,
-    plane_widget: bool,
-    gpu: String,
+    plane_widget: bool = true,
+    gpu: String = "GPU unavailable".into(),
     viewport_gpu: Option<gpu::ViewportGpu>,
     last_drawable: [u32; 2],
     /// Kept until quit: Mini Properties' size, the last component mode,
@@ -1047,10 +1086,10 @@ struct Operandi {
     /// has the keyboard), and when one last had it (floating_level.rs).
     floating_on_top: bool,
     floating_focused_at: Option<f64>,
-    viewport_rect: Rect,
+    viewport_rect: Rect = Rect::NOTHING,
     /// The views (views.rs): their layout, each view's camera and rect, the
     /// active one (whose camera is `camera`), and the one being drawn.
-    views: operandi_layout::Layout,
+    views: operandi_layout::Layout = operandi_layout::Layout::single_viewport(),
     cameras: BTreeMap<u32, Camera>,
     /// The active view's display settings (view_display.rs), swapped like
     /// `camera`; the other views' are in `displays`. Show Verts (MV-C03),
@@ -1109,10 +1148,10 @@ struct Operandi {
     journal_blocked: bool,
     /// The keys that fire in the current layout: `global_keys.actions` with
     /// the layout's own keys on top (layout_keys.rs, LAY-20).
-    bindings: BTreeMap<String, String>,
+    bindings: BTreeMap<String, String> = input::default_bindings(),
     /// The global input map, as saved in input-map.json: a key per
     /// action, and extra keys (IM-32) such as the Items list's L.
-    global_keys: crate::input_devices::keymap_file::Keys,
+    global_keys: crate::input_devices::keymap_file::Keys = crate::input_devices::keymap_file::Keys::factory(),
     /// The layout keys `bindings` was last built with.
     layout_keys_applied: BTreeMap<String, String>,
     show_bindings: bool,
@@ -1145,7 +1184,7 @@ struct Operandi {
     pie_request: Option<String>,
     /// Export Pie / Import Pie in progress (pie_forms.rs).
     pie_edit: pie_forms::State,
-    segment_detent_pixels: f64,
+    segment_detent_pixels: f64 = 12.,
     native_numbers: Vec<native::NumberKey>,
     /// Numeric Enter as Tab: a keypad Enter press turned into Tab whose
     /// release hasn't arrived yet.
@@ -1198,6 +1237,8 @@ struct Operandi {
     journal_error_shown: bool,
     autosave_error_shown: bool,
 }
+type Operandi = OperandiState;
+
 /// Half the size of the box Fit frames when there is nothing to frame: a
 /// 2 m box centred on the origin, (-1,-1,-1)..(1,1,1) (FE-01, #607).
 const EMPTY_FIT_HALF_SIZE: DVec3 = DVec3::splat(1.);
@@ -1565,384 +1606,9 @@ impl Operandi {
     }
     fn with_environment(environment: app_environment::AppEnvironment) -> Self {
         Self::install_usd_interchange();
-        Self {
-            commands: command_handlers::registry(),
-            kits: Default::default(),
-            kit_manager: Default::default(),
-            kit_ui: Default::default(),
-            surface_cache: Default::default(),
-            muscle_live: Default::default(),
-            backdrop_images: Default::default(),
-            sky_cache: Default::default(),
-            storm_views: Default::default(),
-            locator_draft: None,
-            film_backs: Default::default(),
-            value_presets: Default::default(),
-            film_back_naming: None,
-            subdivision_cache: Default::default(),
-            volumes: Default::default(),
-            splat_clouds: Default::default(),
-            resident_cache: Default::default(),
-            edge_cache: Default::default(),
-            tweak_hover_cache: Default::default(),
-            edge_slide_frame_memo: Default::default(),
-            vertex_frame_memo: Default::default(),
-            edge_frame_memo: Default::default(),
-            selection_normal_memo: Default::default(),
-            twist_bevel_frame_memo: Default::default(),
-            twist_bevel_turn: None,
-            whole_mesh_basis_memo: Default::default(),
-            force_resident: false,
-            online: online_library::OnlineLibrary::new(environment.paths().online_libraries()),
-            environment,
-            import_job: None,
-            import_ready: None,
-            import_message: None,
-            queued_open: None,
-            document_opens: open_documents::Queue::default(),
-            editor: Editor::default(),
-            click_to_start: false,
-            mcp: Default::default(),
-            render: Default::default(),
-            preview: Default::default(),
-            camera: Camera::default(),
-            nav_pointer: None,
-            view_motion: None,
-            show_locked: true,
-            show_falloffs: true,
-            falloff_draw_armed: false,
-            lasso_outline: Vec::new(),
-            falloff_image: None,
-            falloff_path_editing: false,
-            path_drag_base: None,
-            saved: Scene::default(),
-            path: None,
-            status: "Ready · New Mesh to begin".into(),
-            bridge_ui: Default::default(),
-            fields: BTreeMap::new(),
-            confirmed_fields: BTreeMap::new(),
-            field_errors: BTreeMap::new(),
-            field_focus: None,
-            field_focus_words: false,
-            scrub: None,
-            link_modes: Default::default(),
-            drawing_link: None,
-            pointer_held: false,
-            key_hold: None,
-            frame_status: String::new(),
-            crash_prompt: Default::default(),
-            update_check: Default::default(),
-            frame_action: false,
-            editor_owned_input: false,
-            menu_owned_input: false,
-            in_window_bar: false,
-            modal_owned_input: false,
-            layout_owned_input: false,
-            resize_line_hot: false,
-            resize_line_hot_now: false,
-            navigation: None,
-            cursor_wrap: Default::default(),
-            i2_gesture_ticket: None,
-            rename_item: None,
-            mesh_cleanup: None,
-            cleanup_options: Default::default(),
-            set_part: None,
-            last_set_part: None,
-            selection_set: None,
-            set_position: None,
-            scale_offset: None,
-            solid_sketch_ask: None,
-            preset_center_click: false,
-            bevel_dragged: false,
-            bevel_redrag_stacks: BEVEL_REDRAG_STACKS,
-            set_material: None,
-            align_notice: None,
-            file_error: None,
-            unify: None,
-            usd_import: None,
-            obj_import: None,
-            flip_it: None,
-            report_bug: Default::default(),
-            revealed_path: None,
-            subdivide_ui: Default::default(),
-            unify_count: None,
-            scene_fraction: 0.5,
-            layout_capture: None,
-            last_edge_press: None,
-            scene_divider_rect: Rect::NOTHING,
-            scene_focus_tab: None,
-            visible_scene_lists: BTreeMap::new(),
-            scene_available_height: 1.,
-            upper_frame: Self::upper_sidebar_tabs(),
-            shading: Default::default(),
-            properties_tab: String::new(),
-            properties_tab_rects: Vec::new(),
-            lower_frame: Self::lower_sidebar_tabs(),
-            scene_rect: Rect::NOTHING,
-            scene_rows: BTreeMap::new(),
-            items_drawn_rows: Vec::new(),
-            collapsed_items: Default::default(),
-            open_skins: Default::default(),
-            rig_row: None,
-            scene_collapsed: false,
-            scene_save_name: None,
-            scene_root_rect: None,
-            show_plane: false,
-            show_diagnostics: false,
-            show_about: false,
-            copy_next: None,
-            opened_url: None,
-            help_mode: Default::default(),
-            show_frame_time: false,
-            fov_readout: None,
-            drag_readout: None,
-            window_title: String::new(),
-            frame_stats: Default::default(),
-            main_window: Default::default(),
-            orbit_bench: None,
-            drag_bench: None,
-            surface_mini_properties: false,
-            mini_properties: None,
-            mini_properties_anchor: None,
-            overlay_rects: Vec::new(),
-            item_fields: BTreeMap::new(),
-            item_field_owner: None,
-            prompt_focused: false,
-            tool_properties_open: true,
-            tool_split: tool_split::DEFAULT_FRACTION,
-            tool_split_seen: None,
-            tool_split_total: 1.,
-            tool_list_min: tool_split::LIST_MIN_HEIGHT,
-            toolbar: Default::default(),
-            tool_divider_rect: Rect::NOTHING,
-            tool_divider_layer: None,
-            bevel_ui: Default::default(),
-            profile_browser: Default::default(),
-            profile_library: Default::default(),
-            category: Default::default(),
-            utility: None,
-            sculpt: Default::default(),
-            draw: None,
-            point_modes: Default::default(),
-            // Every Create group starts open (Jason, 2026-11-05).
-            create_folded: Default::default(),
-            duplicate_cache: Default::default(),
-            detriangulate: None,
-            curves_color: None,
-            cut_dialog: None,
-            curve_dialog: None,
-            curve_color: None,
-            relax_mesh: None,
-            uv_brush: None,
-            select_dialog: None,
-            kit_dialog: None,
-            retopo_stroke: Vec::new(),
-            mesh_paint: Default::default(),
-            mesh_paint_memory: None,
-            pen: Default::default(),
-            env_preset_dialog: None,
-            gi_hint_shown: false,
-            env_drop_menu: None,
-            remesh: None,
-            remesh_job: None,
-            remesh_last_voxel: true,
-            kit_import_ask: None,
-            kit_import_job: None,
-            import_structure: Default::default(),
-            uv_dialog: None,
-            bake_dialog: None,
-            bake_pending: None,
-            #[cfg(feature = "painting")]
-            painting: Default::default(),
-            uv_views: BTreeMap::new(),
-            uv_views_to_close: Vec::new(),
-            boolean: None,
-            boolean_notice: None,
-            drill: None,
-            edge_click: None,
-            edge_insert_label: None,
-            add_loop_settings: Default::default(),
-            add_point_settings: Default::default(),
-            items_tree: Default::default(),
-            items_tree_copy: Default::default(),
-            item_solo: None,
-            groups_tree: Default::default(),
-            uv_maps_tree: Default::default(),
-            uv_maps_picked: Vec::new(),
-            layouts: Default::default(),
-            mesh_stack_tree: Default::default(),
-            mesh_stack_gesture: None,
-            mesh_stack_falloff: None,
-            mesh_stack_toggled: Default::default(),
-            text_editor: None,
-            add_falloff_target: None,
-            add_browsers: Default::default(),
-            vertex_weld: false,
-            weld_drag: None,
-            sync_source: None,
-            vertex_dialog: None,
-            pen_plane: None,
-            symmetry_notice: None,
-            inference_notice: None,
-            bend_notice: None,
-            toolbox_rects: BTreeMap::new(),
-            forms: toolbox_form::shipped_store(None),
-            form_rects: BTreeMap::new(),
-            workbench: Default::default(),
-            button_variants: Default::default(),
-            name: String::new(),
-            command: String::new(),
-            history: Box::default(),
-            history_trees: Box::default(),
-            last_failure: None,
-            file_dialog: None,
-            project: None,
-            recent_projects: Vec::new(),
-            recent_scenes: Vec::new(),
-            project_dialog: None,
-            copy_notes: Vec::new(),
-            chooser: None,
-            native_panels: false,
-            menus_in_system_bar: false,
-            choosing: None,
-            #[cfg(test)]
-            held_panel: None,
-            pending: None,
-            allow_close: false,
-            ground_axes: true,
-            orbit_pivot_memo: None,
-            viewport_preferences: Default::default(),
-            input_preferences: Default::default(),
-            show_preferences: false,
-            preferences_ui: Default::default(),
-            undo_autosave: Default::default(),
-            selection_preferences: Default::default(),
-            handle_preferences: Default::default(),
-            handle_zoom: std::cell::Cell::new(1.),
-            handle_origin: std::cell::Cell::new(None),
-            sun_locations: Default::default(),
-            drop_action: Default::default(),
-            item_list: Default::default(),
-            drop_drag: None,
-            strip_pick: Default::default(),
-            snapping: Default::default(),
-            snapping_options: None,
-            panel_popovers: Default::default(),
-            snapping_pinned: false,
-            snapping_entered: false,
-            snapping_opening: false,
-            mesh_constraint: Default::default(),
-            vertex_normal_tools: Default::default(),
-            statistics: Default::default(),
-            vertex_maps: Default::default(),
-            passes_ui: Default::default(),
-            snapping_mode: 0,
-            snapping_preset_step: None,
-            snapping_naming: String::new(),
-            absolute: Default::default(),
-            absolute_open: false,
-            graph_window: Default::default(),
-            window_pie: Default::default(),
-            snaps_open: false,
-            preset_browser: Self::start_preset_browser(),
-            snap_preset: None,
-            planar: Default::default(),
-            radius_feedback: None,
-            snap_hold: None,
-            snap_session: Default::default(),
-            snap_service: Default::default(),
-            snap_marker: None,
-            snap_occluder: None,
-            snap_reticle: None,
-            units_preferences: Default::default(),
-            defaults_preferences: Default::default(),
-            mesh_items_preferences: Default::default(),
-            gpu_memory: Default::default(),
-            ui_preferences: Default::default(),
-            space_mouse: Default::default(),
-            render_preferences: Default::default(),
-            file_io_preferences: Default::default(),
-            awake: Default::default(),
-            autosave: Default::default(),
-            axes: false,
-            plane_widget: true,
-            gpu: "GPU unavailable".into(),
-            viewport_gpu: None,
-            last_drawable: [0, 0],
-            until_quit: Default::default(),
-            floating_on_top: false,
-            floating_focused_at: None,
-            viewport_rect: Rect::NOTHING,
-            views: operandi_layout::Layout::single_viewport(),
-            cameras: BTreeMap::new(),
-            display: Default::default(),
-            displays: BTreeMap::new(),
-            view_presets: Default::default(),
-            preset_dialog: None,
-            view_rects: BTreeMap::new(),
-            corner: Default::default(),
-            panel_maximized: None,
-            panel_target: None,
-            side_panel_rects: Default::default(),
-            dots: Default::default(),
-            active_view: 0,
-            drawing_view: 0,
-            view_passive: false,
-            palettes: Default::default(),
-            timeline: Default::default(),
-            graph: Default::default(),
-            links: Default::default(),
-            schematic: Default::default(),
-            skeleton: Default::default(),
-            pose: Default::default(),
-            python: Default::default(),
-            kit_pythons: Default::default(),
-            anim_ui: Default::default(),
-            form_editor: Default::default(),
-            field_rects: BTreeMap::new(),
-            text_editors: Default::default(),
-            dialog_memory: Default::default(),
-            fold_serial: 0,
-            recovery_warning: None,
-            journal_blocked: false,
-            bindings: input::default_bindings(),
-            global_keys: crate::input_devices::keymap_file::Keys::factory(),
-            layout_keys_applied: BTreeMap::new(),
-            show_bindings: false,
-            input_map_ui: Default::default(),
-            lasso_style: lasso::Style::default(),
-            lasso_partial: false,
-            lasso_partial_held: false,
-            lasso_within: false,
-            selection_context_requested: false,
-            menu_not_applicable: Default::default(),
-            modeling_menu_pressed: false,
-            last_component_press: None,
-            select_press_hit: false,
-            last_empty_shift_press: None,
-            modeling_menu_requested: false,
-            pie: None,
-            pie_request: None,
-            pie_edit: Default::default(),
-            segment_detent_pixels: 12.,
-            native_numbers: Vec::new(),
-            keypad_enter_held: false,
-            frame_ctx: None,
-            handle_constrain: false,
-            planar_host: Default::default(),
-            layer_seen: None,
-            haul_axis: None,
-            held_tab: Vec::new(),
-            recovery: None,
-            recovery_more: Vec::new(),
-            recovery_paths: Vec::new(),
-            scenes: Default::default(),
-            journaled: None,
-            journal_written: None,
-            journal_error_shown: false,
-            autosave_error_shown: false,
-            journal_job: None,
-        }
+        let commands = command_handlers::registry();
+        let online = online_library::OnlineLibrary::new(environment.paths().online_libraries());
+        Self::initial_state(environment, commands, online)
     }
     #[cfg(test)]
     fn empty() -> Self {
