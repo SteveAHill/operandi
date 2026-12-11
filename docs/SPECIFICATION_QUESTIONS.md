@@ -11140,6 +11140,12 @@ Emboss press (SF-25). 75 of the 146 reference cases match
 - Built: EBM-01/04 (the offset edges close into one ring: each end polygon gets one straight edge between the two side rows' points), EBM-03 (the band between the bevel's end and that edge is one flat polygon). EBM-02 already held on main: a bevelled edge ending at a corner cuts the corner off the end polygon, no triangle. All five reference cases (square and triangle ends, mitering on/off, Round Level 0/1) match point and polygon counts.
 - **EBM-Q1** Several bevelled edges meeting at one corner, Width mode, Square/Sharp shapes and non-flat end regions weren't measured. Polygons beside a bevelled edge keep following the strip's outline; every other polygon next to a strip gets one straight edge. Where two ends' rows across one end polygon would cross (three sides of a square bevelled wide), the end polygons keep no row. *Provisional.*
 
+## Edge Bevel Mitering Offset round a corner cap (research note EBV-01..06, 2026-12-11, branch edge-bevel-miter-cap-ring)
+
+- Built: EBV-03/06 (the ring also goes round the cap closing a strip's end where four or more polygons meet: one band in each polygon bordering it, the cap unchanged), EBV-05 (a strip's far cap too). EBV-01/02 (the caps themselves) already held. V4, V5 and T4 match point and polygon counts with mitering on and off.
+- Built: EBV-04 (two strips meeting at a corner share an edge; with mitering their bands meet on a mitre edge from the shared corner to the bands' inset corner) and Square/Sharp at a four-polygon corner (the old point stays as the strip's middle point, no cap). T3 and V4 Square/Sharp match the reference counts.
+- **EBV-Q1** Round Level above 0 at a cap corner, three or more bevelled edges at one corner, and Width mode's distance rule weren't measured. *Provisional.*
+
 ## Setup toolset gaps (MISSING-TOOLS 2026-11-23, branch setup-toolset-gaps)
 
 - Built: the Setup set's **Locator** button (Add Locator, also in the Animation set), a **Match** row (Match, Position, Rotation, Scale: `item.drop action:match…` with no destination) and a **Work Plane** row (Align to Selection, and the new `operandi.workPlane.reset`). Text buttons until the icon studio renders icons for them.
