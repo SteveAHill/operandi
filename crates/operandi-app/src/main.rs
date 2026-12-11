@@ -3113,16 +3113,26 @@ impl Operandi {
         {
             return;
         }
+        if self.tool_keys(ctx) {
+            return;
+        }
+        self.run_key_commands(ctx, &held_tab);
+    }
+    /// Keys a tool or widget owns before the input map: Image Ink's
+    /// widget, item walking, the Esc clears and drops, Q to drop a Draw
+    /// tool, Create utility or sculpt brush, and Mini Properties. True when
+    /// one of them took the key.
+    fn tool_keys(&mut self, ctx: &Context) -> bool {
         // PNT-171: E/R/D/F size and turn Image Ink's widget while it shows.
         #[cfg(feature = "painting")]
         if self.ink_widget_keys(ctx) {
             ctx.request_repaint();
-            return;
+            return true;
         }
         // CP-A04: arrow keys walk between items in Item mode.
         if self.pick_walk_key(ctx) {
             ctx.request_repaint();
-            return;
+            return true;
         }
         // SPEC-BACKGROUND-CONSTRAINT: Esc over a view with no tool edit in
         // progress gets rid of the background constraint.
@@ -3134,7 +3144,7 @@ impl Operandi {
         {
             self.toggle_background_constraint();
             ctx.request_repaint();
-            return;
+            return true;
         }
         // FO-02: Esc over a view with no tool edit in progress clears the
         // falloff.
@@ -3147,7 +3157,7 @@ impl Operandi {
             self.run(Command::SpatialFalloff(None));
             self.status = "Falloff cleared".into();
             ctx.request_repaint();
-            return;
+            return true;
         }
         let i2_escape_owner = self.i2_escape_owner();
         // Create's points are a scratch preview: Escape over the viewport
@@ -3170,7 +3180,7 @@ impl Operandi {
                 Command::Drop
             });
             ctx.request_repaint();
-            return;
+            return true;
         }
         // CV-01/02/04: Q (the Drop binding) and Esc drop a Draw tool, a
         // Create utility or a sculpt brush like other tools (Space did that
@@ -3207,7 +3217,7 @@ impl Operandi {
                     self.drop_draw();
                 }
                 ctx.request_repaint();
-                return;
+                return true;
             }
         }
         // CV-03 / MP-01 / UIC-66: the Mini Properties key (Space by default,
@@ -3237,8 +3247,14 @@ impl Operandi {
             self.mini_properties_anchor = ctx.pointer_hover_pos();
             self.execute(mini_properties::SPACE_LINE);
             ctx.request_repaint();
-            return;
+            return true;
         }
+        false
+    }
+    /// Runs the commands the input map binds to this frame's key presses
+    /// (and the window's Cut/Copy/Paste events), with `held_tab`'s
+    /// replayed Tab presses.
+    fn run_key_commands(&mut self, ctx: &Context, held_tab: &[Event]) {
         let mut commands = Vec::new();
         // Which key ran each command, for key toggles (MN-02).
         let mut command_keys: Vec<(String, Key)> = Vec::new();
@@ -3248,7 +3264,7 @@ impl Operandi {
         use input_devices::key_dispatch::KeyPress;
         let mut numbers = self.native_numbers.iter();
         ctx.input(|i| {
-            for event in i.events.iter().chain(&held_tab) {
+            for event in i.events.iter().chain(held_tab) {
                 if let Event::Key {
                     key,
                     pressed: true,

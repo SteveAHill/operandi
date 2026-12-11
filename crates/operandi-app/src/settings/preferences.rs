@@ -886,12 +886,32 @@ impl crate::Operandi {
 
     pub(crate) fn reset_page(&mut self, page: Page) {
         let paths = self.environment.paths().clone();
-        let mut errors = Vec::new();
-        let mut note = |r: std::io::Result<()>| {
-            if let Err(e) = r {
-                errors.push(e.to_string());
-            }
+        let results = match self.reset_view_page(page, &paths) {
+            Some(results) => results,
+            None => self.reset_other_page(page, &paths),
         };
+        let errors: Vec<String> = results
+            .into_iter()
+            .filter_map(|r| r.err().map(|e| e.to_string()))
+            .collect();
+        self.apply_preferences();
+        self.status = if errors.is_empty() {
+            "Preferences page reset".into()
+        } else {
+            format!("Reset; could not save: {}", errors.join("; "))
+        };
+    }
+
+    /// [`Self::reset_page`] for the input, selection, units, grid, display,
+    /// colour and handle pages: their saves' results, or None for any
+    /// other page.
+    fn reset_view_page(
+        &mut self,
+        page: Page,
+        paths: &crate::app_environment::AppPaths,
+    ) -> Option<Vec<std::io::Result<()>>> {
+        let mut results = Vec::new();
+        let mut note = |r: std::io::Result<()>| results.push(r);
         match page {
             Page::Input => {
                 self.input_preferences.navigation = NavigationPreset::default();
@@ -958,6 +978,29 @@ impl crate::Operandi {
                 note(self.handle_preferences.save(&paths.handle_preferences()));
                 note(self.snapping.save(&paths.snapping_preferences()));
             }
+            _ => return None,
+        }
+        Some(results)
+    }
+
+    /// [`Self::reset_page`] for every page [`Self::reset_view_page`]
+    /// leaves: their saves' results.
+    fn reset_other_page(
+        &mut self,
+        page: Page,
+        paths: &crate::app_environment::AppPaths,
+    ) -> Vec<std::io::Result<()>> {
+        let mut results = Vec::new();
+        let mut note = |r: std::io::Result<()>| results.push(r);
+        match page {
+            Page::Input
+            | Page::Remapping
+            | Page::Selection
+            | Page::DistanceUnits
+            | Page::Grid
+            | Page::Display
+            | Page::Colors
+            | Page::ToolHandles => {}
             Page::Overlays => {
                 self.defaults_preferences.overlays = Default::default();
                 note(
@@ -1039,7 +1082,7 @@ impl crate::Operandi {
                 note(self.file_io_preferences.save(&paths.file_io_preferences()));
             }
             Page::Rendering => {
-                for r in self.reset_rendering_page(&paths) {
+                for r in self.reset_rendering_page(paths) {
                     note(r);
                 }
             }
@@ -1049,12 +1092,7 @@ impl crate::Operandi {
                 note(self.ui_preferences.save(&paths.ui_preferences()));
             }
         }
-        self.apply_preferences();
-        self.status = if errors.is_empty() {
-            "Preferences page reset".into()
-        } else {
-            format!("Reset; could not save: {}", errors.join("; "))
-        };
+        results
     }
     /// Every page back to factory values (Edit > Reset Preferences…). The
     /// input map, saved colour schemes and viewport presets are kept.
