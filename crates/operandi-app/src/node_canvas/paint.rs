@@ -38,11 +38,15 @@ pub(crate) enum Overlay {
     BoxZoom(Rect),
 }
 
+/// `after_box` runs right after each shown box is drawn, so what a level
+/// adds on a box (the board's value cells and padlocks) is covered by the
+/// boxes above it, like the box's own text.
 pub(crate) fn paint(
     painter: &Painter,
     geo: &ScreenGeometry,
     style: &CanvasStyle,
     overlay: &Overlay,
+    after_box: &mut dyn FnMut(&CanvasBox, Rect),
 ) {
     let p = &style.paint;
     if let Some(bg) = p.background {
@@ -55,6 +59,7 @@ pub(crate) fn paint(
     paint_stubs(painter, geo, style);
     for (b, r) in geo.boxes().filter(|(b, _)| !b.hidden) {
         paint_box(painter, geo, p, b, r);
+        after_box(b, r);
     }
     if !p.drag_under {
         paint_overlay(painter, geo, p, overlay);

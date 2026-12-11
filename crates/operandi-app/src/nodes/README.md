@@ -11,7 +11,8 @@ animation graph editor (curves over time).
 - `node_board_canvas.rs`: the editable Node View board on the shared
   node canvas (`node_canvas/`), with its own style preset. It builds the
   canvas model from core's `Board` each frame, draws the value cells and
-  padlocks itself, and turns canvas events into `BoardAction`s.
+  padlocks itself (with each box, through `show_with_box_extras`, so a
+  box above covers them), and turns canvas events into `BoardAction`s.
 - `node_material_ui.rs`: Node Materials and the Node View as a docked
   panel.
 - `node_graph_canvas.rs`: the read-only Node Material graph on the

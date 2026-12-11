@@ -9,8 +9,9 @@
 //! `OPERANDI_RECORD_BOARD=1` to write them again, only when the board is
 //! meant to change:
 //! - `node_board_canvas_shapes.txt`: the shapes, compared as a sorted list
-//!   (the move may paint the same shapes in another order: value fields
-//!   and the padlock after the boxes, stubs after the wires);
+//!   (the move may paint the same shapes in another order: stubs after
+//!   the wires; `a_box_above_covers_the_value_cells_below` pins the one
+//!   order that shows);
 //! - `node_board_canvas_gestures.txt`: per scripted gesture, the
 //!   `BoardAction`s each frame produced, the selection, the pan and zoom.
 use crate::node_edit_ui::{BoardAction, board_canvas};
@@ -800,4 +801,35 @@ fn the_wire_being_drawn_is_under_the_boxes_and_red_only_over_a_misfit() {
     assert!(misfit.0.contains(&red), "{misfit:?}");
     let on_output = drawing_wire(output(0., 0.), output(0., 120.));
     assert!(on_output.0.contains(&orange), "{on_output:?}");
+}
+
+/// A box above another covers the lower box's value cells, as it covers
+/// the lower box's own text: each box's cells are drawn with that box,
+/// not after every box (the board's paint order before the move).
+#[test]
+fn a_box_above_covers_the_value_cells_below() {
+    // The mixing node, drawn after its layer, moved onto the layer's
+    // value cells (page x 410-449 on screen, rows from y 85).
+    let mix_at = vec2(300., 60.);
+    let mut rig = Rig::with(&[("mix:4", [f64::from(mix_at.x), f64::from(mix_at.y)])]);
+    rig.frame(vec![]);
+    let (shapes, _) = rig.frame(vec![]);
+    let rect_at = |s: &Shape, min: Pos2| match s {
+        Shape::Rect(r) => (r.rect.min - min).length() < 0.05 && r.fill.a() > 0,
+        _ => false,
+    };
+    let upper_top_left = (PAN + mix_at).to_pos2();
+    let upper = shapes
+        .iter()
+        .position(|s| rect_at(s, upper_top_left))
+        .expect("the mixing node's fill");
+    let cell_left = pos2(410., 84.9);
+    let cell = shapes
+        .iter()
+        .position(|s| rect_at(s, cell_left))
+        .expect("the layer's first value cell");
+    assert!(
+        cell < upper,
+        "the layer's value cell (shape {cell}) is drawn after the box above it (shape {upper})"
+    );
 }

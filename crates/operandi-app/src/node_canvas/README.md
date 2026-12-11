@@ -29,6 +29,9 @@ which fails the build once it is no longer needed.
 - `canvas.rs`: `show`, the one call a level makes each frame. It turns
   egui input into a `PointerFrame`, steps the gesture and draws.
   `show_fitting` frames page bounds first (a level's fit on first show).
+  `show_with_box_extras` also calls the level back right after each box
+  is drawn, for what the level draws on a box (the board's value cells
+  and padlocks), so boxes above cover it.
 - `gesture.rs`: the pointer and key handling as a pure state machine
   (`CanvasState`, one per canvas). What a drag does is decided when it
   starts: the level's navigation, then middle or secondary pan, then (in

@@ -3,12 +3,12 @@
 use super::events::CanvasEvent;
 use super::geometry::{Hits, ScreenGeometry};
 use super::gesture::{CanvasState, PointerFrame, Preview, StepInput};
-use super::model::{CanvasModel, PortRef};
+use super::model::{CanvasBox, CanvasModel, PortRef};
 use super::nav::CanvasNav;
 use super::paint::{Overlay, paint};
 use super::style::{CanvasStyle, KeyFocus};
 use super::view::{CanvasView, Transform};
-use eframe::egui::{Key, PointerButton, Rect, Response, Sense, Ui};
+use eframe::egui::{Key, Painter, PointerButton, Rect, Response, Sense, Ui};
 
 /// What a level hands the canvas each frame.
 pub(crate) struct CanvasInput<'a> {
@@ -51,6 +51,31 @@ pub(crate) fn show_fitting(
     input: &CanvasInput,
     fit: Option<Rect>,
 ) -> CanvasOutput {
+    show_with_box_extras(ui, state, view, input, fit, &mut |_, _| {})
+}
+
+/// Where a shown box landed this frame, for a level's `extras`.
+pub(crate) struct BoxFrame<'a> {
+    pub canvas_box: &'a CanvasBox,
+    /// The box on screen.
+    pub rect: Rect,
+    /// The canvas's own rectangle; draw inside it.
+    pub panel: Rect,
+    pub painter: &'a Painter,
+    pub transform: &'a Transform,
+}
+
+/// `show_fitting`, calling `extras` right after each shown box is drawn.
+/// What it draws or adds as widgets then sits under the boxes above, as
+/// the box's own text does (the board's value cells and padlocks).
+pub(crate) fn show_with_box_extras(
+    ui: &mut Ui,
+    state: &mut CanvasState,
+    view: &mut CanvasView,
+    input: &CanvasInput,
+    fit: Option<Rect>,
+    extras: &mut dyn FnMut(&mut Ui, BoxFrame),
+) -> CanvasOutput {
     let (panel, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
     if let Some(bounds) = fit {
         view.fit(panel, input.style.anchor, bounds, input.style.fit);
@@ -81,7 +106,17 @@ pub(crate) fn show_fitting(
         .map(|p| geo.hits(p))
         .unwrap_or_default();
     let overlay = overlay(&geo, input, &preview, &hover);
-    paint(&ui.painter_at(panel), &geo, input.style, &overlay);
+    let painter = ui.painter_at(panel);
+    paint(&painter, &geo, input.style, &overlay, &mut |b, r| {
+        let frame = BoxFrame {
+            canvas_box: b,
+            rect: r,
+            panel,
+            painter: &painter,
+            transform: &transform,
+        };
+        extras(ui, frame);
+    });
     CanvasOutput {
         response,
         events,

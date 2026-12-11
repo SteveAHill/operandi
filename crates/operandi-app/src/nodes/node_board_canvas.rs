@@ -6,7 +6,7 @@
 //! into the same `BoardAction`s the board made before (NE-01..NE-17).
 //! The gestures, menus and commands are unchanged; the step 3 plan's
 //! decisions D1-D8 name the canvas options that keep them so.
-use crate::node_canvas::canvas::{CanvasInput, CanvasOutput, show_fitting};
+use crate::node_canvas::canvas::{BoxFrame, CanvasInput, CanvasOutput, show_with_box_extras};
 use crate::node_canvas::events::{CanvasEvent, WireDrop};
 use crate::node_canvas::model::{
     BoxId, BoxLook, CanvasBox, CanvasModel, Interaction, Port, PortDrag, PortRef, Side, Stub, Wire,
@@ -142,7 +142,12 @@ pub(crate) fn board_canvas(
         nav: &SimpleNav,
         accepts: &accepts,
     };
-    let shown = show_fitting(ui, &mut w.canvas, &mut view, &input, fit);
+    // Value cells and padlocks are drawn with each box, so a box above
+    // covers them as it covers the box (as the board did before the move).
+    // Their actions still follow the gesture's, as before.
+    let mut cell_actions = Vec::new();
+    let mut extras = |ui: &mut Ui, f: BoxFrame| box_extras(ui, board, tree, &f, &mut cell_actions);
+    let shown = show_with_box_extras(ui, &mut w.canvas, &mut view, &input, fit, &mut extras);
     w.pan = view.pan;
     w.zoom = view.zoom;
     let moving = moving_box(&w.canvas, &shown);
@@ -154,7 +159,7 @@ pub(crate) fn board_canvas(
         }));
         w.board.moved = true;
     }
-    paint_extras(ui, board, tree, &model, &shown, out);
+    out.append(&mut cell_actions);
     keys(ui, &style, &shown, &w.board, out);
     board_menu(&shown.response, board, &w.board, out);
 }
@@ -559,30 +564,24 @@ fn keys(
 
 /// What the canvas doesn't draw: padlocks on mixing nodes (NE-05) and
 /// each row's value, as an editable cell or as text (NE-01).
-fn paint_extras(
+fn box_extras(
     ui: &mut Ui,
     board: &Board,
     tree: &ShaderTree,
-    model: &CanvasModel,
-    shown: &CanvasOutput,
+    f: &BoxFrame,
     out: &mut Vec<BoardAction>,
 ) {
-    let panel = shown.response.rect;
-    let painter = ui.painter_at(panel);
-    let t = shown.transform;
-    for (b, cb) in board.boxes.iter().zip(&model.boxes) {
-        if b.hidden {
-            continue;
-        }
-        let r = t.rect_to_screen(cb.page_rect());
-        if b.locked {
-            paint_padlock(&painter, r, t.zoom);
-        }
-        for (k, s) in b.inputs.iter().enumerate() {
-            let y = r.top() + row_y(k) * t.zoom;
-            if let Some(a) = value(ui, &painter, panel, (r, y, t), b, s, tree) {
-                out.push(a);
-            }
+    let Some(b) = board.get(&f.canvas_box.id.0) else {
+        return;
+    };
+    let (r, t) = (f.rect, *f.transform);
+    if b.locked {
+        paint_padlock(f.painter, r, t.zoom);
+    }
+    for (k, s) in b.inputs.iter().enumerate() {
+        let y = r.top() + row_y(k) * t.zoom;
+        if let Some(a) = value(ui, f.painter, f.panel, (r, y, t), b, s, tree) {
+            out.push(a);
         }
     }
 }
