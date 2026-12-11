@@ -394,6 +394,12 @@ pub enum Command {
         old: String,
         new: String,
     },
+    /// Add, delete, move, reset, rename or set one entry of an item's
+    /// transform stack (#1074; scene_items::transform_stack_commands).
+    TransformStackEdit {
+        item: u64,
+        edit: crate::scene_items::transform_stack_commands::StackEdit,
+    },
     /// Set value `key` of kit item `item` (checked against its kind).
     SetKitItemValue {
         item: u64,

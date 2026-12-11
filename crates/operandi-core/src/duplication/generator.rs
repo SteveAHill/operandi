@@ -143,6 +143,7 @@ pub(crate) fn blank_item(id: u64, name: String) -> crate::ItemData {
         name,
         visible: true,
         transform: Transform::default(),
+        transform_stack: None,
         mesh: Mesh::default().into(),
         parent: None,
         source_id: None,

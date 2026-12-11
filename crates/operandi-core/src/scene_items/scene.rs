@@ -264,6 +264,10 @@ pub struct ItemData {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hides_children: bool,
     pub transform: Transform,
+    /// Added Position / Rotation / Scale entries and their order
+    /// (transform_stack.rs, #1074); `None` is the plain stack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transform_stack: Option<Box<crate::scene_items::transform_stack::TransformStack>>,
     /// Packed or open (`mesh_slot.rs`). Reads and writes through it work
     /// like a `Mesh`.
     pub mesh: crate::MeshSlot,
@@ -698,6 +702,7 @@ impl Scene {
             name,
             visible: true,
             transform: Transform::default(),
+            transform_stack: None,
             mesh: mesh.into(),
             parent: None,
             source_id: None,
@@ -1295,7 +1300,10 @@ impl Scene {
     /// An item's local matrix, rotating and scaling about its pivot
     /// (RG-14, rig.rs).
     pub fn local_matrix(&self, item: &Item) -> DMat4 {
-        let m = item.transform.matrix();
+        let m = match &item.transform_stack {
+            Some(stack) => stack.matrix(&item.transform),
+            None => item.transform.matrix(),
+        };
         match self.animation.rig.pivots.get(&item.id) {
             Some(p) => p.apply(m),
             None => m,

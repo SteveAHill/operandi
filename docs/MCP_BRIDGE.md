@@ -1959,6 +1959,29 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `x` (number): X value (default 0)
   - `y` (number): Y value (default 0)
   - `z` (number): Z value (default 0)
+- **`operandi.transform.addEntry`** — Add a transform entry of kind position, rotation or scale at row (0 = top, default), starting at no move, no turn or 100%. One undo step.
+  - `kind` (string, required): position, rotation or scale.
+  - `row` (integer): Where it goes, counted from the top; default 0.
+  - `name` (string): The entry's name; default `<Kind> (<item>)`.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.deleteEntry`** — Delete an added transform entry. The item's own Position, Rotation and Scale can't be deleted. One undo step.
+  - `entry` (integer, required): The entry's id, as `operandi.transform.addEntry` made it. Rows can move; the id stays.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.moveEntry`** — Move the row at from to row to (0 = top). Nothing compensates: the item's placement changes with the order. One undo step.
+  - `from` (integer, required): The row to move, counted from the top.
+  - `to` (integer, required): Where it goes.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.resetEntry`** — Reset an added transform entry to its default value. The item's own entries reset with transform.reset. One undo step.
+  - `entry` (integer, required): The entry's id, as `operandi.transform.addEntry` made it. Rows can move; the id stays.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.renameEntry`** — Rename an added transform entry. One undo step.
+  - `entry` (integer, required): The entry's id, as `operandi.transform.addEntry` made it. Rows can move; the id stays.
+  - `name` (string, required): The new name.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.setEntry`** — Set an added entry's value as [x, y, z]: metres for position, radians for rotation, factors for scale. One undo step.
+  - `entry` (integer, required): The entry's id, as `operandi.transform.addEntry` made it. Rows can move; the id stays.
+  - `value` (array, required): [x, y, z].
+  - `item` (integer): Item id; default the active item.
 - **`operandi.workPlane.matchPosition`** — Move to the Work Plane origin. No arguments.
 - **`operandi.workPlane.matchRotation`** — Turn to the Work Plane axes. No arguments.
 - **`operandi.workPlane.matchItemPosition`** — Move the selected items to the Work Plane origin. No arguments.

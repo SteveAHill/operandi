@@ -21,7 +21,19 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = CHANNEL_LOCK_VERSION;
+const CURRENT_VERSION: u32 = TRANSFORM_STACK_VERSION;
+
+/// Version 119: an item's transform stack with added Position, Rotation
+/// or Scale entries (#1074, transform_stack.rs). A v118 build would drop
+/// the entries and place the item differently.
+const TRANSFORM_STACK_VERSION: u32 = 119;
+
+fn has_transform_stack(scene: &Scene) -> bool {
+    scene
+        .items
+        .iter()
+        .any(|item| item.transform_stack.is_some())
+}
 
 /// Version 118: locked channels (Channels list CHL-84, CHL-97).
 const CHANNEL_LOCK_VERSION: u32 = 118;
@@ -1340,7 +1352,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 21] = [
+    let checks: [(VersionCheck, u32); 22] = [
+        (has_transform_stack, TRANSFORM_STACK_VERSION),
         (has_locked_channels, CHANNEL_LOCK_VERSION),
         (has_liquid_quality_settings, LIQUID_QUALITY_VERSION),
         (has_fine_material_values, MATERIAL_VALUES_VERSION),
@@ -2093,6 +2106,11 @@ fn settle_document(
 /// Refuses a file that says it is older than the features it holds
 /// (versions 52, 55 and 76 onwards; decode_document checks the rest).
 fn check_newer_features(doc: &Document) -> Result<()> {
+    if doc.version < TRANSFORM_STACK_VERSION && has_transform_stack(&doc.scene) {
+        return Err(format!(
+            "Transform stacks require native version {TRANSFORM_STACK_VERSION}"
+        ));
+    }
     if doc.version < CHANNEL_LOCK_VERSION && has_locked_channels(&doc.scene) {
         return Err(format!(
             "Locked channels require native version {CHANNEL_LOCK_VERSION}"
