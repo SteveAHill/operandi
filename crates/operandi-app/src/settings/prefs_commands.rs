@@ -593,7 +593,7 @@ pub(crate) fn ranges() -> Vec<(&'static str, &'static str, f64, f64)> {
             ($group, $field, *$range.start() as f64, *$range.end() as f64)
         };
     }
-    let level = f64::from(operandi_core::subdivision::MAX_LEVEL);
+    let level = f64::from(operandi_core::subdivision::HARD_MAX_LEVEL);
     vec![
         r!("selection", "point_size", s::POINT_SIZE_RANGE),
         r!("selection", "selected_point_scale", s::SELECTED_SCALE_RANGE),

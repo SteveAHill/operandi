@@ -26,12 +26,20 @@ bugs are tracked; the Discord forum is a friendly front door to them:
                testers can see and discuss it. When an issue that has a forum
                post closes, the bot says so in the post: fixed, duplicate, or
                closed without a fix.
+  attachments  By hand: re-copies the attachments of already-filed issues
+               (see "Attachments" below). New posts get this automatically.
   leaderboard  Monday. Points only for bugs that got FIXED in the last 7 days:
                3 per fix, +1 if the report had steps, +1 if it had a
                screenshot, recording or scene file. Duplicates and "won't fix"
                score nothing, so spamming reports earns nothing. Posts only
                when the repo variable LEADERBOARD_POST is "on"; otherwise it
                prints the board in the run log.
+
+Attachments: Discord file links expire within a day, so the bot copies each
+attachment to a release called "discord-attachments" in this repo and links
+that copy from the issue (pictures show inline, other files are plain links).
+The files are as public as the forum post they came from. If a copy fails the
+issue says so and points at the forum post.
 
 Discord text is untrusted: it is quoted, @-mentions and #-links are defused,
 and nothing in it is ever run or obeyed (the AI step returns fixed fields
@@ -78,6 +86,7 @@ POINTS_MEDIA = 1
 AI_MODEL_DEFAULT = "claude-opus-5-5"
 AI_MAX_TOKENS = 16000
 HTTP_TIMEOUT = 30
+ATTACH_TIMEOUT = 300       # seconds to upload one copied attachment
 RETRIES = 3
 HTTP_ERROR_BODY_MAX = 500  # keep API error details short in the workflow log
 
@@ -106,6 +115,11 @@ MEDIA = re.compile(
     r"!\[[^\]]*\]\(|user-attachments/|\.(png|jpe?g|gif|webp|mp4|mov|webm)\b"
     r"|\w\.(opscene|lxo|obj|fbx|usdz?|usda|abc|glb|gltf|zip)\b", re.I)
 NO_RESPONSE = "_No response_"
+ATTACH_TAG = "discord-attachments"      # the release that holds the copies
+UPLOADS_API = "https://uploads.github.com"
+ATTACH_MAX_BYTES = 100 * 1024 * 1024    # skip anything bigger (Discord allows more)
+IMAGE_NAME = re.compile(r"\.(png|jpe?g|gif|webp)$", re.I)
+ATTACH_SECTION = re.compile(r"\*\*Attachments\*\*.*?(?=\n<!--)", re.S)
 
 
 def log(*parts):
@@ -151,6 +165,77 @@ def dc(path, method="GET", body=None):
     return request(DISCORD_API + path, method, body, {
         "Authorization": "Bot " + os.environ["DISCORD_BOT_TOKEN"],
         "User-Agent": "DiscordBot (https://github.com/operandi3d/operandi, 1.0)"})
+
+
+# ---------------------------------------------------------------- attachments
+
+def attachment_release():
+    """The release that holds the copies; made on first use."""
+    try:
+        return gh(f"/repos/{REPO}/releases/tags/{ATTACH_TAG}")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    return gh(f"/repos/{REPO}/releases", "POST", {
+        "tag_name": ATTACH_TAG, "name": "Discord attachments", "prerelease": True,
+        "make_latest": "false",
+        "body": "Copies of files attached to bug reports on Discord, kept because "
+                "Discord's own links expire. Made by scripts/discord-bugs.py."})
+
+
+def safe_name(name):
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", name or "file").strip("_") or "file"
+
+
+def fetch_bytes(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "operandi-discord-bugs"})
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as r:
+        return r.read(ATTACH_MAX_BYTES + 1)
+
+
+def copy_attachment(a, post_id, release):
+    """Copy one Discord attachment into the release; returns its URL, or None."""
+    name = f"{post_id}-{a['id']}-{safe_name(a.get('filename'))}"
+    try:
+        if a.get("size", 0) > ATTACH_MAX_BYTES:
+            raise ValueError("too big to copy")
+        if DRY_RUN:
+            log(f"DRY RUN: would copy {a.get('filename')} to release as {name}")
+            return f"https://github.com/{REPO}/releases/download/{ATTACH_TAG}/{name}"
+        data = fetch_bytes(a["url"])
+        if len(data) > ATTACH_MAX_BYTES:
+            raise ValueError("too big to copy")
+        upload = urllib.request.Request(
+            f"{UPLOADS_API}/repos/{REPO}/releases/{release['id']}/assets?"
+            + urllib.parse.urlencode({"name": name}), data=data, method="POST", headers={
+                "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+                "Content-Type": a.get("content_type") or "application/octet-stream",
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "operandi-discord-bugs"})
+        with urllib.request.urlopen(upload, timeout=ATTACH_TIMEOUT) as r:
+            return json.loads(r.read())["browser_download_url"]
+    except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
+        log("could not copy attachment", a.get("filename"), type(e).__name__, str(e)[:200])
+        return None
+
+
+def attachment_lines(files, post_id):
+    """Issue-body lines for the attachments: pictures inline, files as links."""
+    if not files:
+        return []
+    release = attachment_release() if not DRY_RUN else {"id": 0}
+    lines = ["", "**Attachments** (copied from the forum post, because Discord's own links expire):"]
+    for a in files:
+        name = safe_name(a.get("filename")).replace("_", " ")
+        url = copy_attachment(a, post_id, release)
+        if not url:
+            lines.append(f"- {defuse(a.get('filename', 'file'))} (could not be copied; "
+                         "open the forum post)")
+        elif IMAGE_NAME.search(a.get("filename") or ""):
+            lines += [f"- {defuse(name)}", "", f"  ![{defuse(name)}]({url})"]
+        else:
+            lines.append(f"- [{defuse(name)}]({url})")
+    return lines
 
 
 def say(channel, text):
@@ -420,9 +505,7 @@ def issue_body(post, author, theirs, ai):
                   "this is the original)</summary>", "", quote(text or "(no text)"), "", "</details>"]
     else:
         lines += ["**What they wrote (copied as-is):**", "", quote(text or "(no text)")]
-    if files:
-        lines += ["", "**Attachments** (open the forum post to see them; Discord links expire):"]
-        lines += [f"- {defuse(a.get('filename', 'file'))}" for a in files]
+    lines += attachment_lines(files, post["id"])
     lines += ["", f"<!-- discord-thread:{post['id']} -->",
               f"<!-- discord-user:{author['id']}:{name} -->"]
     return "\n".join(lines)
@@ -517,6 +600,42 @@ def intake():
             ensure_labels()
             open_issues = open_bugs()
         file_post(post, theirs, tags, open_issues)
+
+
+def backfill():
+    """Copy the attachments of issues filed before the bot did that."""
+    me = dc("/users/@me")["id"]
+    for page in range(1, DUPLICATE_LIST_MAX // 100 + 1):
+        batch = gh(f"/repos/{REPO}/issues?state=all&labels=discord&per_page=100&page={page}") or []
+        for issue in batch:
+            body = issue.get("body") or ""
+            mark = THREAD_MARK.search(body)
+            if "pull_request" in issue or not mark or "copied from the forum post" in body \
+                    or not ATTACH_SECTION.search(body):
+                continue
+            try:
+                _, theirs = post_state_any(mark.group(1), me)
+            except urllib.error.HTTPError as e:
+                log("backfill: post", mark.group(1), "unreachable:", e.code)
+                continue
+            files = [a for m in theirs for a in m.get("attachments", [])]
+            block = "\n".join(attachment_lines(files, mark.group(1))).strip("\n")
+            if DRY_RUN or not block:
+                log(f"backfill #{issue['number']}:\n{block}")
+                continue
+            gh(f"/repos/{REPO}/issues/{issue['number']}", "PATCH",
+               {"body": ATTACH_SECTION.sub(lambda _: block, body, count=1)})
+            log("backfilled attachments for", issue["html_url"])
+        if len(batch) < 100:
+            break
+
+
+def post_state_any(thread_id, bot_id):
+    """The poster's messages in a post, filed or not (for the backfill)."""
+    messages = dc(f"/channels/{thread_id}/messages?limit=100")
+    messages.sort(key=lambda m: int(m["id"]))
+    thread = dc(f"/channels/{thread_id}")
+    return True, [m for m in messages if m["author"]["id"] == thread.get("owner_id")]
 
 
 # ---------------------------------------------------------------- issue events
@@ -679,6 +798,24 @@ def self_test_bug_hunters(fixed, via_discord):
             assert "Warning: ignoring bug-hunters.json" in output.getvalue()
 
 
+def self_test_attachments():
+    global DRY_RUN
+    assert safe_name("My Scene (1).lxo") == "My_Scene_1_.lxo" and safe_name("") == "file"
+    old, DRY_RUN = DRY_RUN, True
+    try:
+        files = [{"id": "9", "filename": "shot.PNG", "url": "x", "size": 5},
+                 {"id": "8", "filename": "Light.lxo", "url": "x", "size": 5}]
+        text = "\n".join(attachment_lines(files, "77"))
+    finally:
+        DRY_RUN = old
+    base = f"https://github.com/{REPO}/releases/download/{ATTACH_TAG}/77-"
+    assert f"![shot.PNG]({base}9-shot.PNG)" in text, text
+    assert f"- [Light.lxo]({base}8-Light.lxo)" in text, text
+    assert attachment_lines([], "77") == []
+    body = "x\n\n**Attachments** (old):\n- a.lxo\n\n<!-- discord-thread:1 -->"
+    assert ATTACH_SECTION.sub("NEW", body, count=1) == "x\n\nNEW\n<!-- discord-thread:1 -->"
+
+
 def self_test():
     body = ("### What happened\nIt crashed ![shot](https://x/user-attachments/a.png)\n\n"
             "### Steps to reproduce\n1. Bevel\n\n### What you expected\n_No response_\n")
@@ -709,6 +846,7 @@ def self_test():
     assert choose_post_tags(tags, True, "missing") == ["1"]
     assert choose_post_tags(tags, False, "missing") == []
     assert choose_post_tags({}, True, TAG_BOARD) == []
+    self_test_attachments()
     log("self-test passed")
 
 
@@ -723,7 +861,7 @@ def configured(mode):
 
 
 def main(argv):
-    modes = {"intake": intake, "issue-event": issue_event,
+    modes = {"intake": intake, "issue-event": issue_event, "attachments": backfill,
              "leaderboard": leaderboard, "guide": guide}
     args = [a for a in argv if not a.startswith("--")]
     if "--self-test" in argv:

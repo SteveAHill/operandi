@@ -36,7 +36,7 @@ on:
       mode:
         description: What to run
         type: choice
-        options: [intake, leaderboard, guide]
+        options: [intake, attachments, leaderboard, guide]
         default: intake
       dry_run:
         description: Only print what would happen
@@ -70,6 +70,9 @@ jobs:
     if: github.repository == 'operandi3d/operandi' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write   # to copy Discord attachments into the discord-attachments release
+      issues: write
     env:
       GITHUB_TOKEN: ${{ github.token }}
       DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
