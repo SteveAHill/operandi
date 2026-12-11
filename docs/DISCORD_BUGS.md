@@ -73,6 +73,6 @@ Optional: `BUG_AI_MODEL` picks a different Claude model for the tidy-up (default
 
 - Bot posts carry a tag when the forum requires one, so you can leave **Require tags** on. If a Discord request fails, the workflow log includes Discord's error details.
 - Posts older than 14 days are never copied, so switching on doesn't flood GitHub with old chatter.
-- Discord attachment links expire, so issues list the file names and link the forum post rather than embedding pictures.
+- Discord attachment links expire, so the bot copies each attachment into a release called `discord-attachments` in this repo and links the copy from the issue (pictures show inline). Copies are as public as the forum post. To copy files for issues filed before this existed, run the workflow by hand with mode `attachments`.
 - Discord text is untrusted: it's quoted, @-mentions and `#123` links are defused, and the AI step only fills in fixed fields.
 - To stop everything: delete the `DISCORD_BOT_TOKEN` secret, or disable the workflow in the Actions tab.
