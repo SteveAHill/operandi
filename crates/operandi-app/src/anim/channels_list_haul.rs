@@ -73,20 +73,8 @@ pub(crate) fn cell(
     let shown = own.or(selected.then_some(IMPLICIT));
     let hit = ui.interact(rect, id, Sense::click_and_drag());
     match shown {
-        Some(h) => paint_haul(
-            ui.painter(),
-            rect,
-            Some(h.button),
-            Some(h.vertical),
-            theme::text(),
-        ),
-        None if hit.hovered() => paint_haul(
-            ui.painter(),
-            rect,
-            None,
-            None,
-            theme::weak_text().gamma_multiply(0.6),
-        ),
+        Some(h) => paint_haul(ui, rect, Some(h.button), Some(h.vertical), false),
+        None if hit.hovered() => paint_haul(ui, rect, None, None, true),
         None => {}
     }
     let hit = hit.on_hover_text(
