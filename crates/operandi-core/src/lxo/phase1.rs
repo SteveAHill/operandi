@@ -955,6 +955,7 @@ fn layer_item(id: u64, name: String, mesh: Mesh) -> Item {
         reference: None,
         visible: true,
         parent: None,
+        transform_stack: None,
         transform: Transform {
             zxy: true,
             order: None,
