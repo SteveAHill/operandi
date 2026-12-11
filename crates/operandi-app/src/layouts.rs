@@ -331,6 +331,10 @@ pub(super) struct Layouts {
     /// stays in the panel state, so they reopen at it.
     pub left_collapsed: bool,
     pub right_collapsed: bool,
+    /// The bottom panel row under the views is collapsed to a line at the
+    /// window's bottom edge (#1063). Its height stays in the dock tree's
+    /// shares, so it reopens at it.
+    pub bottom_collapsed: bool,
     /// A side bar reopened by a drag: the width to give it next frame.
     pub side_reopen: Option<(crate::collapse_line::Bar, f32)>,
     /// Layouts by when they were last shown, newest first (UIC-18).
@@ -387,6 +391,8 @@ struct StateFile {
     left_collapsed: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     right_collapsed: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    bottom_collapsed: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     mru: Vec<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -413,6 +419,7 @@ impl Layouts {
             Bar::Top => self.top_collapsed,
             Bar::Left => self.left_collapsed,
             Bar::Right => self.right_collapsed,
+            Bar::Bottom => self.bottom_collapsed,
         }
     }
     fn collapsed_mut(&mut self, bar: crate::collapse_line::Bar) -> &mut bool {
@@ -421,6 +428,7 @@ impl Layouts {
             Bar::Top => &mut self.top_collapsed,
             Bar::Left => &mut self.left_collapsed,
             Bar::Right => &mut self.right_collapsed,
+            Bar::Bottom => &mut self.bottom_collapsed,
         }
     }
     pub fn set_collapsed(&mut self, bar: crate::collapse_line::Bar, on: bool) {
@@ -549,6 +557,7 @@ impl Layouts {
             top_collapsed: false,
             left_collapsed: false,
             right_collapsed: false,
+            bottom_collapsed: false,
             side_reopen: None,
             mru: Vec::new(),
             locks: BTreeMap::new(),
@@ -705,6 +714,7 @@ impl Operandi {
             self.layouts.top_collapsed = state.top_bar_collapsed;
             self.layouts.left_collapsed = state.left_collapsed;
             self.layouts.right_collapsed = state.right_collapsed;
+            self.layouts.bottom_collapsed = state.bottom_collapsed;
             self.layouts.mru = state
                 .mru
                 .iter()
@@ -901,6 +911,7 @@ impl Operandi {
             top_bar_collapsed: l.top_collapsed,
             left_collapsed: l.left_collapsed,
             right_collapsed: l.right_collapsed,
+            bottom_collapsed: l.bottom_collapsed,
             mru: l.mru.clone(),
             locks: l.locks.clone(),
             tab_order: l.tab_order.clone(),
