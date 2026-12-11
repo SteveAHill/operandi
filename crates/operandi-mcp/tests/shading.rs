@@ -295,7 +295,7 @@ fn subdivision_set_toggles_polygons_and_sets_levels() {
     let s = call(&mut b, "item_get", json!({})).unwrap()["subdivision"].clone();
     assert_eq!(s["face_polygons"], 6);
     // Bad values change nothing.
-    assert!(call(&mut b, "subdivision_set", json!({"subdivision_level": 9})).is_err());
+    assert!(call(&mut b, "subdivision_set", json!({"subdivision_level": 13})).is_err());
     assert!(call(&mut b, "subdivision_set", json!({})).is_err());
     assert!(call(&mut b, "subdivision_set", json!({"toggle": "loop"})).is_err());
     call(&mut b, "undo", json!({"count": 2})).unwrap();

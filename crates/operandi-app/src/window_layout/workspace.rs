@@ -1402,7 +1402,7 @@ impl Operandi {
     }
     /// SDV-03 per-mesh subdivision settings. Each change is one undo step.
     fn subdivision_properties(&mut self, ui: &mut Ui, item: &operandi_core::Item) {
-        use operandi_core::subdivision::{BoundaryRule, MAX_LEVEL};
+        use operandi_core::subdivision::{BoundaryRule, HARD_MAX_LEVEL};
         crate::form::rows::section(ui, "Subdivision", true, |ui| {
             let current = item.subdivision.clone().unwrap_or_default();
             let mut next = current.clone();
@@ -1434,7 +1434,7 @@ impl Operandi {
                             crate::option_row::fill(ui, |ui| {
                                 ui.add(
                                     crate::numeric_tab::DragValue::new(level)
-                                        .range(0..=MAX_LEVEL)
+                                        .range(0..=HARD_MAX_LEVEL)
                                         .speed(0.05),
                                 )
                                 .on_hover_text(hint);
