@@ -202,77 +202,41 @@ pub enum Icon {
     DisclosureMono,
     MeshEditMono,
     // 3D painting (batch 20, Jason approved 2026-11-18): painting builds.
-    #[cfg(feature = "painting")]
     PaintAirbrush,
-    #[cfg(feature = "painting")]
     PaintPaintbrush,
-    #[cfg(feature = "painting")]
     PaintEraser,
-    #[cfg(feature = "painting")]
     PaintSmudge,
-    #[cfg(feature = "painting")]
     PaintBlur,
-    #[cfg(feature = "painting")]
     PaintSharpen,
-    #[cfg(feature = "painting")]
     PaintClone,
-    #[cfg(feature = "painting")]
     PaintLine,
-    #[cfg(feature = "painting")]
     PaintFill,
-    #[cfg(feature = "painting")]
     PaintLinearGradient,
-    #[cfg(feature = "painting")]
     PaintRadialGradient,
-    #[cfg(feature = "painting")]
     PaintLasso,
-    #[cfg(feature = "painting")]
     TipSmooth,
-    #[cfg(feature = "painting")]
     TipHard,
-    #[cfg(feature = "painting")]
     TipProcedural,
-    #[cfg(feature = "painting")]
     TipSphere,
-    #[cfg(feature = "painting")]
     TipTexture,
-    #[cfg(feature = "painting")]
     TipStamp,
-    #[cfg(feature = "painting")]
     TipText,
-    #[cfg(feature = "painting")]
     PaintNozzle,
-    #[cfg(feature = "painting")]
     PaintSavePreset,
-    #[cfg(feature = "painting")]
     InkImage,
-    #[cfg(feature = "painting")]
     InkParametric,
-    #[cfg(feature = "painting")]
     InkRandom,
-    #[cfg(feature = "painting")]
     InkProjection,
-    #[cfg(feature = "painting")]
     PaintTarget,
-    #[cfg(feature = "painting")]
     PsdLayers,
-    #[cfg(feature = "painting")]
     AddColorTexture,
-    #[cfg(feature = "painting")]
     AddMaskTexture,
-    #[cfg(feature = "painting")]
     AddDisplacementTexture,
-    #[cfg(feature = "painting")]
     ImageInvert,
-    #[cfg(feature = "painting")]
     ImageClear,
-    #[cfg(feature = "painting")]
     ImageSetResolution,
-    #[cfg(feature = "painting")]
     ImageExpandSeams,
-    #[cfg(feature = "painting")]
     ImageFlatten,
-    #[cfg(feature = "painting")]
     LayoutPaint,
     // Duplicate tab path tools (batch 20, Jason approved 2026-11-17).
     CurveExtrudePath,
@@ -906,77 +870,41 @@ icon_files! {
     EyeClosedMono => "eye-closed-mono.svg",
     DisclosureMono => "disclosure-mono.svg",
     MeshEditMono => "mesh-edit-mono.svg",
-    #[cfg(feature = "painting")]
     PaintAirbrush => "paint-airbrush.svg",
-    #[cfg(feature = "painting")]
     PaintPaintbrush => "paint-paintbrush.svg",
-    #[cfg(feature = "painting")]
     PaintEraser => "paint-eraser.svg",
-    #[cfg(feature = "painting")]
     PaintSmudge => "paint-smudge.svg",
-    #[cfg(feature = "painting")]
     PaintBlur => "paint-blur.svg",
-    #[cfg(feature = "painting")]
     PaintSharpen => "paint-sharpen.svg",
-    #[cfg(feature = "painting")]
     PaintClone => "paint-clone.svg",
-    #[cfg(feature = "painting")]
     PaintLine => "paint-line.svg",
-    #[cfg(feature = "painting")]
     PaintFill => "paint-fill.svg",
-    #[cfg(feature = "painting")]
     PaintLinearGradient => "paint-linear-gradient.svg",
-    #[cfg(feature = "painting")]
     PaintRadialGradient => "paint-radial-gradient.svg",
-    #[cfg(feature = "painting")]
     PaintLasso => "paint-lasso.svg",
-    #[cfg(feature = "painting")]
     TipSmooth => "tip-smooth.svg",
-    #[cfg(feature = "painting")]
     TipHard => "tip-hard.svg",
-    #[cfg(feature = "painting")]
     TipProcedural => "tip-procedural.svg",
-    #[cfg(feature = "painting")]
     TipSphere => "tip-sphere.svg",
-    #[cfg(feature = "painting")]
     TipTexture => "tip-texture.svg",
-    #[cfg(feature = "painting")]
     TipStamp => "tip-stamp.svg",
-    #[cfg(feature = "painting")]
     TipText => "tip-text.svg",
-    #[cfg(feature = "painting")]
     PaintNozzle => "paint-nozzle.svg",
-    #[cfg(feature = "painting")]
     PaintSavePreset => "paint-save-preset.svg",
-    #[cfg(feature = "painting")]
     InkImage => "ink-image.svg",
-    #[cfg(feature = "painting")]
     InkParametric => "ink-parametric.svg",
-    #[cfg(feature = "painting")]
     InkRandom => "ink-random.svg",
-    #[cfg(feature = "painting")]
     InkProjection => "ink-projection.svg",
-    #[cfg(feature = "painting")]
     PaintTarget => "paint-target.svg",
-    #[cfg(feature = "painting")]
     PsdLayers => "psd-layers.svg",
-    #[cfg(feature = "painting")]
     AddColorTexture => "add-color-texture.svg",
-    #[cfg(feature = "painting")]
     AddMaskTexture => "add-mask-texture.svg",
-    #[cfg(feature = "painting")]
     AddDisplacementTexture => "add-displacement-texture.svg",
-    #[cfg(feature = "painting")]
     ImageInvert => "image-invert.svg",
-    #[cfg(feature = "painting")]
     ImageClear => "image-clear.svg",
-    #[cfg(feature = "painting")]
     ImageSetResolution => "image-set-resolution.svg",
-    #[cfg(feature = "painting")]
     ImageExpandSeams => "image-expand-seams.svg",
-    #[cfg(feature = "painting")]
     ImageFlatten => "image-flatten.svg",
-    #[cfg(feature = "painting")]
     LayoutPaint => "layout-paint.svg",
     CurveExtrudePath => "curve-extrude.svg",
     BezierExtrude => "bezier-extrude.svg",

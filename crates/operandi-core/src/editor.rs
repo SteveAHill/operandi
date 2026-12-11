@@ -173,7 +173,6 @@ pub struct Editor {
     /// every tool starts at once as before (scripts, staged one-shots).
     pub auto_activate_flags: bool,
     /// 3D painting's saved-image record and last-made image and layer.
-    #[cfg(feature = "painting")]
     pub paint: crate::paint::PaintSession,
     pub surface_states: std::collections::BTreeMap<
         String,

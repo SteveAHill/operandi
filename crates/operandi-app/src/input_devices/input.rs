@@ -163,10 +163,8 @@ pub enum GestureKind {
         start: f64,
     },
     /// A paint stroke (painting_brush.rs, PNT-48).
-    #[cfg(feature = "painting")]
     Paint,
     /// Paint: a right-drag sizing the tip from Size `start` (PNT-53).
-    #[cfg(feature = "painting")]
     PaintSize {
         start: f64,
     },

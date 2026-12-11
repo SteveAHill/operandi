@@ -1046,9 +1046,7 @@ pub struct Stroke {
     emboss_press: f64,
     /// Painting builds: tips, inks and the mask on sculpt brushes
     /// (paint_sculpt.rs, PNT-243..260), and the dabs laid so far.
-    #[cfg(feature = "painting")]
     paint: Option<std::sync::Arc<crate::paint_sculpt::SculptPaint>>,
-    #[cfg(feature = "painting")]
     dabs: u32,
 }
 
@@ -1897,23 +1895,19 @@ impl Stroke {
             last_center: None,
             press_plane: None,
             emboss_press: 0.,
-            #[cfg(feature = "painting")]
             paint: None,
-            #[cfg(feature = "painting")]
             dabs: 0,
         }))
     }
 
     /// The brush that acts (Smooth while Shift-smoothing).
     /// Painting builds: the stroke's tips, inks and mask (PNT-243..260).
-    #[cfg(feature = "painting")]
     pub fn set_paint(&mut self, paint: std::sync::Arc<crate::paint_sculpt::SculptPaint>) {
         self.paint = Some(paint);
     }
 
     /// The tip a dab measures with: a painting tip replaces the profile.
     fn dab_tip(&self, tip: Tip) -> Tip {
-        #[cfg(feature = "painting")]
         if let Some(p) = &self.paint
             && p.replaces_tip()
         {
@@ -1924,9 +1918,7 @@ impl Stroke {
 
     /// Painting builds: each touched point's weight scaled by the tips,
     /// inks and mask; the mask leaves mask strokes alone (`vertex_map`).
-    #[cfg_attr(not(feature = "painting"), allow(unused_variables))]
     fn painted(&self, i: usize, dab: &Dab, touches: Vec<Touch>, vertex_map: bool) -> Vec<Touch> {
-        #[cfg(feature = "painting")]
         if let Some(p) = &self.paint {
             let t = &self.targets[i];
             let index = self.dabs;
@@ -2045,7 +2037,6 @@ impl Stroke {
             }
             return;
         }
-        #[cfg(feature = "painting")]
         {
             self.dabs = self.dabs.wrapping_add(1);
         }
@@ -2226,7 +2217,6 @@ impl Stroke {
     fn apply_moves(&mut self, i: usize, moves: Vec<(u32, DVec3)>, touches: &[Touch]) {
         let settings = self.setup.settings;
         // Painting builds: Constrain to Background (PNT-264).
-        #[cfg(feature = "painting")]
         let moves = match &self.paint {
             Some(p) if p.background.is_some() => {
                 let t = &self.targets[i];

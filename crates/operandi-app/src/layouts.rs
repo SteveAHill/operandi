@@ -62,7 +62,6 @@ pub(super) fn shipped() -> Vec<(&'static str, &'static str)> {
     if !crate::anim_switch::enabled() {
         all.retain(|(file, _)| *file != "animate.json");
     }
-    #[cfg(feature = "painting")]
     if paint_layout_shipped() {
         all.push((
             "paint.json",
@@ -75,19 +74,19 @@ pub(super) fn shipped() -> Vec<(&'static str, &'static str)> {
 // Tests that list the shipped layouts keep their list; painting's own
 // tests turn the Paint layout on for their thread (as `hide_menus` does
 // for menus).
-#[cfg(all(test, feature = "painting"))]
+#[cfg(test)]
 thread_local! {
     static PAINT_LAYOUT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
-#[cfg(all(test, feature = "painting"))]
+#[cfg(test)]
 pub(super) fn ship_paint_layout_in_tests() {
     PAINT_LAYOUT.with(|c| c.set(true));
 }
-#[cfg(all(test, feature = "painting"))]
+#[cfg(test)]
 fn paint_layout_shipped() -> bool {
     PAINT_LAYOUT.with(std::cell::Cell::get)
 }
-#[cfg(all(not(test), feature = "painting"))]
+#[cfg(not(test))]
 fn paint_layout_shipped() -> bool {
     true
 }

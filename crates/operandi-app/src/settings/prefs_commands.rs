@@ -720,7 +720,6 @@ fn save_colors(a: &mut Operandi) {
 
 /// Every preference: [`PREFS`], plus painting's in painting builds.
 pub(crate) fn all_prefs() -> &'static [Pref] {
-    #[cfg(feature = "painting")]
     {
         static ALL: std::sync::LazyLock<Vec<Pref>> = std::sync::LazyLock::new(|| {
             PREFS
@@ -731,8 +730,6 @@ pub(crate) fn all_prefs() -> &'static [Pref] {
         });
         &ALL
     }
-    #[cfg(not(feature = "painting"))]
-    PREFS
 }
 
 fn find(key: &str) -> Option<&'static Pref> {

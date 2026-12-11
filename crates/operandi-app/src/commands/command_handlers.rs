@@ -859,7 +859,6 @@ fn build() -> Commands {
     texture_tools(&mut r);
     answers(&mut r);
     kit_downloads_and_libraries(&mut r);
-    #[cfg(feature = "painting")]
     crate::painting::register(&mut r);
     r
 }

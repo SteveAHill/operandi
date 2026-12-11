@@ -256,7 +256,6 @@ impl Operandi {
                     row.badges.push(tree_list::Badge::Locked);
                 }
             }
-            #[cfg(feature = "painting")]
             if self.paint_target() == Some(node.id) {
                 row.badges.push(tree_list::Badge::PaintTarget);
                 row.tip

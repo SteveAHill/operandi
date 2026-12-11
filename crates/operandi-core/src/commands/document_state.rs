@@ -43,7 +43,6 @@ impl Editor {
         swap(&mut a.identities, &mut b.identities);
         swap(&mut a.i2, &mut b.i2);
         swap(&mut a.anim, &mut b.anim);
-        #[cfg(feature = "painting")]
         swap(&mut a.paint, &mut b.paint);
         // The open tool waits in its scene for the scene's return, with its
         // own history and sessions.
@@ -116,8 +115,7 @@ fn every_field_is_sorted(e: Editor) {
         identities: _,
         i2: _,
         anim: _,
-        #[cfg(feature = "painting")]
-            paint: _,
+        paint: _,
         multi_fresh: _,
         multi_extrude: _,
         extrude_moved_caps: _,

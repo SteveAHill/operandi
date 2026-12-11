@@ -78,7 +78,6 @@ The files are named `Operandi-<version>-macOS.dmg`,
 All three include Cycles rendering, 3D painting and rigid-body physics.
 Physics is on by default since 2026-12-09 (maintainer). USD import/export is in
 the Mac version only for now (it isn't built for Windows or Linux yet).
-`OPERANDI_PAINTING=0` leaves painting out of a build.
 
 ### One-time setup
 

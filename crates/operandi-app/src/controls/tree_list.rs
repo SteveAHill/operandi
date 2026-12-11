@@ -263,7 +263,6 @@ pub(crate) enum Badge {
     MeshStack,
     /// The paint target (PNT-13): the paintbrush beside the Image Map
     /// layer painting goes into. Reuses the generator's paint icon.
-    #[cfg(feature = "painting")]
     PaintTarget,
 }
 
@@ -1611,7 +1610,6 @@ fn row_name<K: Copy + Eq + Hash + Debug + 'static>(
                     paint_padlock(painter, at, theme::viewport::locked());
                     x += 12.;
                 }
-                #[cfg(feature = "painting")]
                 Badge::PaintTarget => {
                     let r = egui::Rect::from_min_size(pos2(x, at.y - 7.), vec2(14., 14.));
                     icons::paint(ui, r, icons::Icon::PaintTarget);

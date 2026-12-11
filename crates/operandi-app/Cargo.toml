@@ -101,11 +101,9 @@ cycles = ["operandi-cycles/cycles"]
 python = ["operandi-python/python", "operandi-mcp/python", "operandi-usd/python"]
 # Include USD export (run scripts/build-usd.sh first).
 usd = ["operandi-usd/usd"]
-# 3D painting (PNT): New Image, paint textures, image commands, PSD/PSB.
-# On by default (the maintainer, 2026-11-19), so dev, release and CI builds
-# carry it. scripts/check-no-painting.sh checks a build with defaults off.
-default = ["painting", "physics", "python"]
-painting = ["operandi-core/painting"]
+# 3D painting (PNT: New Image, paint textures, image commands, PSD/PSB) is
+# always built in, no feature (the maintainer, 2026-12-11).
+default = ["physics", "python"]
 # Rigid-body physics (physics handoff spec): simulating, the cache bar,
 # debug drawing and Bake to Keys. On by default since 2026-12-09 (maintainer).
 # Without it, scenes with physics bodies still open and save, and the

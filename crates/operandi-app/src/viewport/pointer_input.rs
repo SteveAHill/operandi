@@ -393,7 +393,6 @@ fn wraps(kind: &input::GestureKind) -> bool {
         | G::SculptStrength { .. }
         | G::Bend(_)
         | G::Duplicate(_) => true,
-        #[cfg(feature = "painting")]
         G::PaintSize { .. } => true,
         _ => false,
     }
@@ -437,15 +436,9 @@ pub(super) fn over_window_above(ui: &Ui, pos: Pos2) -> bool {
 
 /// Paint strokes skip moves like sculpt strokes (the dabs follow the
 /// straight line from the last one).
-#[cfg(feature = "painting")]
 pub(super) fn painting_fast(kind: &input::GestureKind) -> bool {
     matches!(
         kind,
         input::GestureKind::Paint | input::GestureKind::PaintSize { .. }
     )
-}
-
-#[cfg(not(feature = "painting"))]
-pub(super) fn painting_fast(_: &input::GestureKind) -> bool {
-    false
 }

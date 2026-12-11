@@ -361,7 +361,6 @@ pub(crate) fn snapshot(id: &str) -> String {
     let mut out = String::new();
     for (state, a) in snapshot_states() {
         // Painting's menu entries are checked in painting_tests.rs.
-        #[cfg(feature = "painting")]
         let a = {
             let mut a = a;
             a.painting.hide_menus = true;

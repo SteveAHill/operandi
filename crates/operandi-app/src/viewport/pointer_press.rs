@@ -222,7 +222,6 @@ impl Operandi {
         // doesn't move still opens the menu (on release).
         // PNT-53: with a paint tool, right-drag sizes the tip;
         // middle-drag does nothing.
-        #[cfg(feature = "painting")]
         if self.painting.brush.tool.is_some() && input::navigation(modifiers).is_none() {
             let kind = if button == PointerButton::Secondary {
                 self.begin_paint_size(pos)
@@ -711,7 +710,6 @@ impl Operandi {
         // menu.
         // PNT-48: a paint tool takes a plain press; Alt stays
         // navigation, Cmd keeps its menu.
-        #[cfg(feature = "painting")]
         if (self.painting.brush.tool.is_some() || self.painting.brush.lasso_mode)
             && input::navigation(modifiers).is_none()
             && !(modifiers.mac_cmd

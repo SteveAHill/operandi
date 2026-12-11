@@ -550,7 +550,6 @@ impl Operandi {
         if load {
             self.choose_shader_image(node.id);
         }
-        #[cfg(feature = "painting")]
         self.psd_layer_row(ui, node.id);
     }
 

@@ -132,7 +132,6 @@ impl ViewRenderTarget<'_> {
         instancers.keep(ctx);
         // A painted image's changed tiles (undo, redo, UV-view
         // strokes) go into the texture the views already have.
-        #[cfg(feature = "painting")]
         for (key, rect, rgba) in resident_cache.take_painted_patches() {
             gpu.patch_painted(key, rect, &rgba);
         }

@@ -19,7 +19,6 @@ pub use sculpting::{brush_engine, multires, remesh, remesh_voxel, sculpt, sculpt
 mod painting;
 #[allow(unused_imports)]
 pub use painting::mesh_paint;
-#[cfg(feature = "painting")]
 #[allow(unused_imports)]
 pub use painting::{
     paint, paint_geometry_brush, paint_inks, paint_lasso, paint_sculpt, paint_starters,

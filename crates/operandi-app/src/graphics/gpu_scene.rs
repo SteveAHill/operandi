@@ -2227,16 +2227,13 @@ pub struct ImageData {
     /// Per 64 × 64 block of pixels, its linear colour and alpha summed:
     /// `average` adds them up, so a patch (`patched`) recounts only the
     /// blocks it touched.
-    #[cfg_attr(not(feature = "painting"), allow(dead_code))]
     sums: Vec<[f64; 4]>,
 }
 
 /// A rectangle of pixels: (x0, y0, x1, y1), inclusive.
-#[cfg_attr(not(feature = "painting"), allow(dead_code))]
 pub type PixelRect = (u32, u32, u32, u32);
 
 /// A rectangle and its 8-bit RGBA pixels, row by row.
-#[cfg_attr(not(feature = "painting"), allow(dead_code))]
 pub type PixelPatch = (PixelRect, Vec<u8>);
 
 /// The side of `ImageData::sums`' blocks.
@@ -2325,7 +2322,6 @@ impl ImageData {
     /// card shows them already, or is sent them (`painted_patches`). Only
     /// the touched blocks' sums are counted again; `average` is what a
     /// fresh read of the whole picture gives.
-    #[cfg_attr(not(feature = "painting"), allow(dead_code))]
     pub fn patched(self: Arc<Self>, patches: &[PixelPatch]) -> Self {
         // The only holder's pixels change in place; otherwise they're copied.
         let mut data = Arc::try_unwrap(self).unwrap_or_else(|a| (*a).clone());
@@ -2401,12 +2397,10 @@ fn fit_image(w: u32, h: u32, rgba: Vec<u8>) -> ImageData {
 
 /// The viewport cache's key for a painted image's current pixels: a new
 /// buffer (every edit makes one) is a new key.
-#[cfg(feature = "painting")]
 fn painted_key(id: u64, px: &Arc<operandi_core::paint::pixels::PaintImage>) -> String {
     format!("\u{0}paint:{id}:{:p}", Arc::as_ptr(px))
 }
 
-#[cfg(feature = "painting")]
 fn painted_key_in_use(key: &str, scene: &operandi_core::Scene) -> bool {
     scene
         .paint
@@ -2421,7 +2415,6 @@ fn painted_key_in_use(key: &str, scene: &operandi_core::Scene) -> bool {
 
 /// The Photoshop layer the image's Image Map layers show (stage 6): the
 /// first that picks one; the viewport draws it instead of the composite.
-#[cfg(feature = "painting")]
 fn picked_psd_layer(
     scene: &operandi_core::Scene,
     image: u64,
@@ -2437,7 +2430,6 @@ fn picked_psd_layer(
     Some((doc.layer_named(&name)?, doc.clone()))
 }
 
-#[cfg(feature = "painting")]
 fn psd_layer_key(
     id: u64,
     index: usize,
@@ -2445,23 +2437,13 @@ fn psd_layer_key(
 ) -> String {
     format!("\u{0}psd:{id}:{index}:{:p}", Arc::as_ptr(doc))
 }
-#[cfg(not(feature = "painting"))]
-fn painted_key_in_use(_: &str, _: &operandi_core::Scene) -> bool {
-    false
-}
 
-#[cfg(feature = "painting")]
 fn paint_unchanged(last: &LookInputs, scene: &operandi_core::Scene) -> bool {
     last.paint == scene.paint
-}
-#[cfg(not(feature = "painting"))]
-fn paint_unchanged(_: &LookInputs, _: &operandi_core::Scene) -> bool {
-    true
 }
 
 /// A painted image's pixels for the viewport: 8- and 16-bit samples are
 /// taken as stored (sRGB, as image files are), floats as linear.
-#[cfg(feature = "painting")]
 pub fn painted_image(px: &operandi_core::paint::pixels::PaintImage) -> ImageData {
     match painted_scale(px.width, px.height) {
         Some(k) => {
@@ -2481,7 +2463,6 @@ pub fn painted_image(px: &operandi_core::paint::pixels::PaintImage) -> ImageData
 /// that many divide exactly (8192 → 4096) show box-averaged, so a stroke's
 /// rectangles can be written into the smaller texture as it goes (PNT-51).
 /// `None` for other sizes: they are shrunk as picture files are, whole.
-#[cfg_attr(not(feature = "painting"), allow(dead_code))]
 pub fn painted_scale(width: u32, height: u32) -> Option<u32> {
     let k = width.max(height).div_ceil(MAX_IMAGE_SIDE).max(1);
     (width.is_multiple_of(k) && height.is_multiple_of(k) && width >= k && height >= k).then_some(k)
@@ -2491,7 +2472,6 @@ pub fn painted_scale(width: u32, height: u32) -> Option<u32> {
 /// pixels, inclusive) of a painted image shown `k` image pixels a side to
 /// a texture pixel (`painted_scale`): each the rounded mean of its k × k
 /// image pixels' 8-bit values.
-#[cfg(feature = "painting")]
 pub fn painted_view_rgba(
     px: &operandi_core::paint::pixels::PaintImage,
     rect: (u32, u32, u32, u32),
@@ -2527,7 +2507,6 @@ pub fn painted_view_rgba(
 /// A painted image's changed image rectangle `rect` (inclusive) as the
 /// viewport texture's rectangle and its pixels, for writing straight into
 /// the texture (`None` for images that are shrunk whole).
-#[cfg(feature = "painting")]
 pub fn painted_patch(
     px: &operandi_core::paint::pixels::PaintImage,
     rect: (u32, u32, u32, u32),
@@ -2544,7 +2523,6 @@ pub fn painted_patch(
 /// shrunk whole, nothing shared, or nothing changed: pixels the same as
 /// the picture's may still differ from the card's, after a cancelled
 /// stroke).
-#[cfg(feature = "painting")]
 pub fn repainted(
     was: Arc<ImageData>,
     old: &operandi_core::paint::pixels::PaintImage,
@@ -2572,7 +2550,6 @@ pub fn repainted(
 
 /// Tiles `tiles` (tx, ty; row by row) as image rectangles, side-by-side
 /// tiles of a row joined.
-#[cfg(feature = "painting")]
 pub fn tile_runs(
     px: &operandi_core::paint::pixels::PaintImage,
     tiles: &[(u32, u32)],
@@ -2592,7 +2569,6 @@ pub fn tile_runs(
 
 /// The viewport's 8-bit sRGB pixels for rectangle `rect` (x0, y0, x1, y1,
 /// inclusive) of a painted image, row by row (`painted_image`'s rule).
-#[cfg(feature = "painting")]
 pub fn painted_rgba(
     px: &operandi_core::paint::pixels::PaintImage,
     rect: (u32, u32, u32, u32),
@@ -2923,7 +2899,6 @@ struct LookInputs {
     parents: Vec<(u64, Option<u64>)>,
     images: Vec<operandi_core::backdrop::SceneImage>,
     /// Painted images' pixels (compared by buffer, not by pixel).
-    #[cfg(feature = "painting")]
     paint: operandi_core::paint::PaintImages,
     locators: Vec<(
         u64,
@@ -3155,11 +3130,9 @@ pub struct Resident {
     /// Painted images' pixels as last folded, by image id: when they are
     /// replaced (an undo, a redo, a UV-view stroke) by pixels sharing most
     /// tiles, only the changed tiles are written (`take_painted_patches`).
-    #[cfg(feature = "painting")]
     painted_shown: std::collections::BTreeMap<u64, Arc<operandi_core::paint::pixels::PaintImage>>,
     /// Changed rectangles waiting to be written into the views' painted
     /// textures: (picture key, texture rectangle, its RGBA8 rows).
-    #[cfg(feature = "painting")]
     painted_patches: Vec<(u64, PixelRect, Vec<u8>)>,
     /// The last `gpu_materials` snapshot: from which looks and table
     /// version.
@@ -3610,7 +3583,6 @@ impl Resident {
     }
     /// The picture key of painted image `image` as the card has it, for
     /// writing a stroke's changed rectangle into it.
-    #[cfg(feature = "painting")]
     pub fn painted_texture(&self, image: u64) -> Option<u64> {
         let (_, _, m) = self.gpu_materials.as_ref()?;
         m.painted
@@ -3622,7 +3594,6 @@ impl Resident {
     /// and the card already shows them (its rectangles were written in as
     /// the stroke went): the picture keeps its key, so nothing is uploaded
     /// again.
-    #[cfg(feature = "painting")]
     pub fn adopt_painted(
         &mut self,
         image: u64,
@@ -3640,7 +3611,6 @@ impl Resident {
     }
     /// Changed rectangles for the views' painted textures since the last
     /// call: (picture key, rectangle, RGBA8 rows), for `patch_painted`.
-    #[cfg(feature = "painting")]
     pub fn take_painted_patches(&mut self) -> Vec<(u64, PixelRect, Vec<u8>)> {
         std::mem::take(&mut self.painted_patches)
     }
@@ -3739,7 +3709,6 @@ impl Resident {
             materials: scene.materials.clone(),
             parents: scene.items.iter().map(|i| (i.id, i.parent)).collect(),
             images: scene.images.clone(),
-            #[cfg(feature = "painting")]
             paint: scene.paint.clone(),
             locators: locator_settings(scene),
         };
@@ -3751,7 +3720,6 @@ impl Resident {
         // its tiles (undo, redo, a UV-view stroke): its picture takes the
         // changed tiles under its key, and they go to the card as
         // rectangles, instead of a whole new picture made and uploaded.
-        #[cfg(feature = "painting")]
         let shown = {
             let shown = std::mem::take(&mut self.painted_shown);
             for (&id, px) in &scene.paint.buffers {
@@ -3783,7 +3751,6 @@ impl Resident {
         });
         let looks = MaterialLooks::with_images(scene, |image| {
             // A Photoshop image whose map picks a layer shows that layer.
-            #[cfg(feature = "painting")]
             if let Some((index, doc)) = picked_psd_layer(scene, image.id) {
                 let key = psd_layer_key(image.id, index, &doc);
                 if let Some(data) = files.get(&key) {
@@ -3799,7 +3766,6 @@ impl Resident {
                 }
             }
             // A painted image shows its pixels, saved or not.
-            #[cfg(feature = "painting")]
             if let Some(px) = scene.paint.buffers.get(&image.id) {
                 shown.insert(image.id, px.clone());
                 let key = painted_key(image.id, px);
