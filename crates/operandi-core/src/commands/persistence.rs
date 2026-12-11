@@ -2064,6 +2064,9 @@ fn settle_document(
     // MSF-01: Falloff steps become falloff items in their ops' Tool Chains.
     crate::meshop_tool_chain::retire_falloff_steps(&mut scene)?;
     scene.drop_falloff_links();
+    // DI-07: deformer steps have no Selection input any more; first, so
+    // an old step's own rows never become items.
+    crate::meshops::meshop_deformer_influence::retire_deformer_selections(&mut scene);
     // MSS-01: an op's own selection rows (older versions) become items.
     crate::meshop_selection_items::adopt_legacy(&mut scene);
     scene.validate()?;

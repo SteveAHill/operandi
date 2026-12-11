@@ -9277,7 +9277,9 @@ extrude, smooth-shift-thicken, split, quadruple and flip case).
   step's falloff through their Falloff Scale/Offset/Twist rows (an old
   scene's copy is read and ignored). The step's falloff points are its
   view handles.
-- **MOQ-68 Deformer steps, provisional.** No deformer channels in
+- **MOQ-68 Deformer steps, provisional.** (2026-12-11: the Selection
+  input, Vortex, Weight Influence and the Bend/Twist rows below are
+  replaced by DI-01..12; see "Deformer influence" at the end.) No deformer channels in
   TYPE-IDS, so ids (`deform.bend.item`, `deform.twist.item`), values and
   defaults are Operandi's own, in a "Deformers" Add folder. A deformer
   moves only points (Selection by points; none = all) by Strength, in mesh
@@ -11400,3 +11402,33 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 - A 3D view shows one line per shown simulation with particles at the current frame ("<item>: 184,532 particles"), under its header (under View Information's lines when those show); it is not a View Information option and playblasts leave it out. Is that the place and the wording, and should it be an option?
 - Past 100,000 Instancer copies (children included) in a view's evaluated scene, an orange line warns that the view may be slow and points to Display Density. The threshold is Operandi's own (about a third of a second to remake the copies on each frame of a playing simulation on a 4-core machine). Nothing is lowered automatically.
 - `operandi.scene.snapshot`: each scatter gets `count` and `revision`, and `matrices:` (all, none or scatter ids, default all) says which carry their rows, the way `geometry:` does for meshes.
+
+## Deformer influence (DI-01..12, 2026-12-11, provisional)
+
+- DI-01/02/04: deformers have no Selection input; an Influence Type (saved
+  `influenceType`, 0-5 in the spec's order) and Name (`influenceName`) pick
+  the points, drawn in an Influence section. The step's eye is its Enable.
+  Muscle and UV Transform (also in the Deformers folder) are unchanged.
+- DI-03: the Name row lists names on the Base Mesh and the stack's result,
+  not only the mesh coming into the step.
+- DI-06: an old Weight Influence opens as a Transform Effector (Position =
+  its Offset) with Weight Map influence; an empty Map Name opens as Entire
+  Mesh.
+- DI-07: an old deformer's Selection becomes a vertex selection set
+  "<step> Influence" on the Base Mesh when only deformers are below it
+  (rules resolved once, at open, on the Base Mesh). Otherwise Entire Mesh,
+  with a row note until the Influence is edited.
+- DI-08/09 (DI-Q1): Twist turns by Twist Per Unit x h + Spiral Amount x
+  d / Spiral Radius (times exp(-|h| / Spiral Radius) with Spiral Decay),
+  radius scaled by max(0, 1 + Taper Per Unit x h); h along the axis from
+  Center (negative behind it), d from the axis. Old Twist: Twist Per Unit
+  = Angle / Length (no longer stops at Length or the Center). Old Vortex:
+  Spiral Amount = Angle at Spiral Radius = Radius (its fade ran the other
+  way, so the look changes).
+- DI-10: Bend uses the Bend tool's arc, leaning as the tool starts for that
+  spine (Axis Y curls toward +X); points behind Center stay. With Use
+  Length off the arc radius is Radius and it builds up over Radius x Angle;
+  with it on, Radius is greyed and unused (not shown as following Length).
+  Old Bend: Axis = the Spine's longest direction, Length = its length; the
+  old turn axis and Both Sides are dropped.
+- DI-Q2: Weight Map weights are clamped to 0..1.
