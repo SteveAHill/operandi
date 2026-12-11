@@ -491,7 +491,6 @@ pub struct Scene {
     pub images: Vec<crate::backdrop::SceneImage>,
     /// Paintable images' pixels (paint.rs); saved as image files of their
     /// own, never in the scene file.
-    #[cfg(feature = "painting")]
     #[serde(skip)]
     pub paint: crate::paint::PaintImages,
     /// The default material's smoothing (SS-01); it shades every mesh.
@@ -616,7 +615,6 @@ impl Default for Scene {
             tool_curve_stack: None,
             import_source: None,
             images: Vec::new(),
-            #[cfg(feature = "painting")]
             paint: Default::default(),
             smoothing: Default::default(),
             render: Default::default(),

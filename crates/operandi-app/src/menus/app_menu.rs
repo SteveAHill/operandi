@@ -310,7 +310,6 @@ impl Operandi {
         if !crate::anim_switch::enabled() {
             menus.retain(|m| m.id != "menu.animate");
         }
-        #[cfg(feature = "painting")]
         self.painting_menus(&mut menus, &item);
         // Kits that are on add the Kits menu (kit_ui.rs, KIT-4).
         self.kit_menus(&mut menus, &item);

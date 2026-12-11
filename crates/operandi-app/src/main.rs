@@ -129,16 +129,12 @@ mod painting_ui;
 use painting_ui::mesh_paint_tests;
 #[allow(unused_imports)]
 use painting_ui::mesh_paint_ui;
-#[cfg(all(test, not(feature = "painting")))]
-#[allow(unused_imports)]
-use painting_ui::no_painting_tests;
-#[cfg(feature = "painting")]
 #[allow(unused_imports)]
 use painting_ui::{
     painting, painting_brush, painting_inks, painting_layout, painting_prefs, painting_sculpt,
     painting_uv, painting_viewer,
 };
-#[cfg(all(test, feature = "painting"))]
+#[cfg(test)]
 #[allow(unused_imports)]
 use painting_ui::{
     painting_autocreate_tests, painting_brush_tests, painting_drive_tests,
@@ -862,7 +858,6 @@ operandi_state! {
     /// A bake or pad line waiting for its file panel's answer.
     bake_pending: Option<String>,
     /// 3D painting's dialogs, Images window and preferences (painting.rs).
-    #[cfg(feature = "painting")]
     painting: painting::Painting,
     /// Views showing UV space instead of 3D (uv_view.rs), by view id.
     uv_views: BTreeMap<u32, uv_view::UvView>,
@@ -2483,7 +2478,6 @@ impl Operandi {
             FileAction::SaveAs | FileAction::Export(_) => self.request_file(a),
             // Closing waits while the scene's image save panels are open,
             // so their answers write this scene's pixels (Astra P8-001).
-            #[cfg(feature = "painting")]
             FileAction::Close | FileAction::CloseScene if self.image_saves_pending() => {
                 self.painting.after_images = Some(painting::AfterImages::File(a));
             }
@@ -2631,7 +2625,6 @@ impl Operandi {
                 self.status = "Scene saved".into();
                 self.physics_after_save(&path);
                 self.path = Some(path);
-                #[cfg(feature = "painting")]
                 self.after_scene_save();
                 true
             }
@@ -2933,7 +2926,6 @@ impl Operandi {
             (self.kit_import_job.is_some(), "kit import progress"),
             (self.uv_dialog.is_some(), "UV dialog"),
             (self.bake_dialog.is_some(), "bake dialog"),
-            #[cfg(feature = "painting")]
             (self.painting_dialog_open(), "painting dialog"),
             (self.boolean.is_some(), "Boolean dialog"),
             (self.boolean_notice.is_some(), "Boolean notice"),
@@ -2973,7 +2965,6 @@ impl Operandi {
         self.release_idle_field_over_view(ctx);
         self.accept_item_field_on_press(ctx);
         self.drop_key_in_tool_field(ctx);
-        #[cfg(feature = "painting")]
         self.drop_paint_keys(ctx);
         self.drop_uv_brush_keys(ctx);
         self.frame_status = self.status.clone();
@@ -3114,7 +3105,6 @@ impl Operandi {
             return;
         }
         // PNT-171: E/R/D/F size and turn Image Ink's widget while it shows.
-        #[cfg(feature = "painting")]
         if self.ink_widget_keys(ctx) {
             ctx.request_repaint();
             return;
@@ -3662,7 +3652,6 @@ impl Operandi {
         self.kit_import_dialogs(ctx);
         self.uv_dialogs(ctx);
         self.bake_dialogs(ctx);
-        #[cfg(feature = "painting")]
         self.painting_frame(ctx);
         self.boolean_dialog(ctx);
         self.drill_dialog(ctx);
@@ -3863,10 +3852,7 @@ impl eframe::App for Operandi {
         {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             // Changed images are listed first (PNT-34), in every scene.
-            #[cfg(feature = "painting")]
             self.begin_quit();
-            #[cfg(not(feature = "painting"))]
-            self.request_file(FileAction::Close);
         }
         if self.allow_close {
             ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -3891,7 +3877,6 @@ impl eframe::App for Operandi {
         }
         self.keep_utility_exclusive();
         self.keep_sculpt_exclusive();
-        #[cfg(feature = "painting")]
         self.keep_paint_exclusive();
         self.keep_draw_valid();
         self.sync_symmetry_notice();

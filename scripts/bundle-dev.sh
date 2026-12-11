@@ -55,13 +55,13 @@ case "${OPERANDI_PYTHON_BUILD:-1}" in
         export PYO3_CONFIG_FILE OPERANDI_PYTHON_BUILD_HOME
         ;;
 esac
-# Painting, Python and physics are on by default. Physics joined the
-# defaults on 2026-12-09 (maintainer). If any is disabled, name the others.
-if [ "${OPERANDI_PAINTING:-1}" = 0 ] || [ "${OPERANDI_PHYSICS:-1}" = 0 ]; then
+# Python and physics are on by default. Physics joined the defaults on
+# 2026-12-09 (maintainer). If any is disabled, name the others. Painting
+# is always built in (2026-12-11).
+if [ "${OPERANDI_PHYSICS:-1}" = 0 ]; then
     NO_DEFAULT="--no-default-features"
 fi
 if [ -n "$NO_DEFAULT" ]; then
-    [ "${OPERANDI_PAINTING:-1}" != 0 ] && FEATURES="${FEATURES:+$FEATURES,}painting"
     [ "${OPERANDI_PHYSICS:-1}" != 0 ] && FEATURES="${FEATURES:+$FEATURES,}physics"
     [ "${OPERANDI_PYTHON_BUILD:-1}" != 0 ] && FEATURES="${FEATURES:+$FEATURES,}python"
 fi

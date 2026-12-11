@@ -234,15 +234,12 @@ pub enum Page {
     Rendering,
     /// File I/O.
     FileIo,
-    /// Images & Painting (painting builds, PNT-214).
-    #[cfg(feature = "painting")]
+    /// Images & Painting (PNT-214).
     ImagesPainting,
-    /// Defaults > Default Tools (painting builds, PNT-214).
-    #[cfg(feature = "painting")]
+    /// Defaults > Default Tools (PNT-214).
     DefaultTools,
 }
 impl Page {
-    #[cfg(feature = "painting")]
     pub const ALL: [Self; 20] = [
         Self::Input,
         Self::Remapping,
@@ -264,27 +261,6 @@ impl Page {
         Self::FileIo,
         Self::ImagesPainting,
         Self::DefaultTools,
-    ];
-    #[cfg(not(feature = "painting"))]
-    pub const ALL: [Self; 18] = [
-        Self::Input,
-        Self::Remapping,
-        Self::Selection,
-        Self::DistanceUnits,
-        Self::Grid,
-        Self::SpaceMouse,
-        Self::Display,
-        Self::Colors,
-        Self::ToolHandles,
-        Self::Overlays,
-        Self::ToolSettings,
-        Self::FileInfo,
-        Self::Application,
-        Self::AutoSave,
-        Self::MeshItems,
-        Self::Ui,
-        Self::Rendering,
-        Self::FileIo,
     ];
 }
 
@@ -358,12 +334,10 @@ impl crate::Operandi {
                         ui.selectable_value(page, Page::Ui, "UI");
                         ui.selectable_value(page, Page::ToolSettings, "Tool Settings");
                         ui.selectable_value(page, Page::FileInfo, "Scene Save/Export");
-                        #[cfg(feature = "painting")]
                         ui.selectable_value(page, Page::DefaultTools, "Default Tools");
                     });
                     ui.selectable_value(page, Page::FileIo, "File I/O");
                     ui.selectable_value(page, Page::Rendering, "Rendering");
-                    #[cfg(feature = "painting")]
                     ui.selectable_value(page, Page::ImagesPainting, "Images & Painting");
                 });
                 let (divider, _) =
@@ -400,9 +374,7 @@ impl crate::Operandi {
                         Page::Ui => self.ui_page(ui),
                         Page::Rendering => self.rendering_page(ui),
                         Page::FileIo => self.file_io_page(ui),
-                        #[cfg(feature = "painting")]
                         Page::ImagesPainting => self.images_painting_page(ui),
-                        #[cfg(feature = "painting")]
                         Page::DefaultTools => self.default_tools_page(ui),
                     });
                     self.pref_rows_through_commands(before);
@@ -1031,7 +1003,6 @@ impl crate::Operandi {
                         .save(&paths.space_mouse_preferences()),
                 );
             }
-            #[cfg(feature = "painting")]
             Page::ImagesPainting | Page::DefaultTools => self.reset_painting_prefs(page),
             Page::FileIo => {
                 self.file_io_preferences = Default::default();

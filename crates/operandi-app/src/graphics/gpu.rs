@@ -1477,19 +1477,18 @@ impl ViewportGpu {
     }
     /// Writes a stroke's changed rectangle into painted picture `key`'s
     /// texture (`MaterialGpu::patch`); `false` when it isn't on the card.
-    #[cfg(feature = "painting")]
     pub fn patch_painted(&mut self, key: u64, rect: (u32, u32, u32, u32), rgba: &[u8]) -> bool {
         // The picture changes with nothing a draw is given changing.
         self.changes += 1;
         self.materials.patch(&self.state.queue, key, rect, rgba)
     }
     /// Painted picture `key`'s pixels as the card was sent them (tests).
-    #[cfg(all(test, feature = "painting"))]
+    #[cfg(test)]
     pub fn painted_pixels(&self, key: u64) -> Option<Vec<u8>> {
         self.materials.painted_pixels(key).map(<[u8]>::to_vec)
     }
     /// Uploads and rectangle writes of image layers so far (speed guards).
-    #[cfg(all(test, feature = "painting"))]
+    #[cfg(test)]
     pub fn image_traffic(&self) -> (u64, u64) {
         (self.materials.uploads, self.materials.patches)
     }

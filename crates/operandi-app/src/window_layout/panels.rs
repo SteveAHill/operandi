@@ -407,7 +407,6 @@ impl Operandi {
         if let Some(brush) = self.sculpt.brush {
             return sculpt_ui::title(brush);
         }
-        #[cfg(feature = "painting")]
         if let Some(tool) = self.painting.brush.tool {
             return tool.label();
         }
@@ -506,7 +505,6 @@ impl Operandi {
         }
     }
     pub(crate) fn tool_parameters(&mut self, ui: &mut Ui) {
-        #[cfg(feature = "painting")]
         if self.painting.brush.tool.is_some() || self.painting.brush.lasso_mode {
             self.paint_properties(ui);
             return;
@@ -516,7 +514,6 @@ impl Operandi {
             ToolPanel::Sculpt => {
                 self.tool_panel::<sculpt_ui::SculptFields>(ui);
                 // Painting builds: tips, nozzle, inks and the mask (PNT-151).
-                #[cfg(feature = "painting")]
                 self.sculpt_painting_properties(ui);
             }
             ToolPanel::Draw => self.tool_panel::<draw_tools::DrawFields>(ui),

@@ -318,9 +318,8 @@ Each extra on its own (Cycles alone, USD alone) is the nightly's job
 `.github/`) needs only green cloud CI; `merge-check.sh` says so and stops.
 Several approved branches can be checked as one merge train with
 `scripts/merge-train.sh <branch> ...`. 3D
-painting is a default feature (the maintainer, 2026-11-19), so every
-build and test run includes it; `scripts/check-no-painting.sh` checks the
-`--no-default-features` build. `merge-check.sh` builds in one shared merge
+painting is always built in, with no feature switch (the maintainer,
+2026-12-11). `merge-check.sh` builds in one shared merge
 checkout, `../Operandi-merge-check` (it makes it the first time), which
 keeps its own warm build folder, so a merge check rebuilds only what the
 branch changed. It checks the branch's commit plus uncommitted changes to

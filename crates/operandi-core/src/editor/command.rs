@@ -5,7 +5,6 @@ use super::*;
 pub enum Command {
     KitEdit(std::sync::Arc<super::kit_edit::EditPlan>),
     /// 3D painting: New Image, Add … Texture and the image commands.
-    #[cfg(feature = "painting")]
     Paint(crate::paint::PaintEdit),
     FlipPolygons,
     /// SDV-01/02: Tab / Shift+Tab on the selected polygons (all when none).

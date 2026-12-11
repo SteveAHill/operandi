@@ -1991,12 +1991,11 @@ fn uic164_every_control_runs_a_command() {
                 }
             }
             None if CHROME_EXEMPT.contains(&control.key.as_str()) => {}
-            // Painting builds: later stages' placeholder buttons, greyed
-            // "Coming in a later stage" (painting_brush.rs), and the sculpt
-            // brushes' Inks, greyed for good (PNT-243).
-            None if cfg!(feature = "painting")
-                && (control.key.contains("operandi.paint.notYet")
-                    || control.key.contains("operandi.paint.sculptInks")) => {}
+            // Painting: later stages' placeholder buttons, greyed "Coming in
+            // a later stage" (painting_brush.rs), and the sculpt brushes'
+            // Inks, greyed for good (PNT-243).
+            None if control.key.contains("operandi.paint.notYet")
+                || control.key.contains("operandi.paint.sculptInks") => {}
             None => {
                 gaps.insert(control.key.clone(), control.area);
             }

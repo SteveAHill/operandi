@@ -110,7 +110,6 @@ impl Editor {
         if let Command::ShaderTree(edit) = &cmd {
             return self.edit_shader_tree(edit.clone()).map(|()| None);
         }
-        #[cfg(feature = "painting")]
         if let Command::Paint(edit) = &cmd {
             return self.edit_paint(edit.clone()).map(|()| None);
         }

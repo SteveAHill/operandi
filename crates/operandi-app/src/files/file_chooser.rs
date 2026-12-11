@@ -79,7 +79,6 @@ pub(crate) enum Choose {
     LoadTexture { folder: PathBuf },
     /// Where to save a painted image, `name` suggested (its extension
     /// first among the types).
-    #[cfg(feature = "painting")]
     SavePaintImage { folder: PathBuf, name: String },
     /// Where to export the UV layout (UVT-120): SVG, or EPS with `eps`.
     SaveUvLayout {
@@ -232,7 +231,6 @@ pub(crate) enum Purpose {
     PadTexture,
     /// Save Image / Save Image As for image `1` of scene tab `0`
     /// (painting.rs). The tab travels with the answer (Astra P8-001).
-    #[cfg(feature = "painting")]
     PaintImage(u64, u64),
     /// Export Pie: write the pie in `pie_edit.export` there.
     ExportPie,
@@ -705,7 +703,6 @@ fn material_panel(request: Choose) -> Answer {
                 .add_filter("PNG picture", &["png", "PNG"]),
             None,
         ),
-        #[cfg(feature = "painting")]
         Choose::SavePaintImage { folder, name } => {
             use operandi_core::paint::pixels::FileType;
             // The suggested name's type first: macOS offers the first
@@ -805,7 +802,6 @@ impl crate::Operandi {
 
     /// A panel closed with Cancel. Most purposes just drop the request.
     fn choice_cancelled(&mut self, purpose: Purpose) {
-        #[cfg(feature = "painting")]
         if let Purpose::PaintImage(..) = purpose {
             self.cancel_image_saves();
         }
@@ -945,7 +941,6 @@ impl crate::Operandi {
             Purpose::BakeTo => self.bake_to(&path),
             Purpose::RigFile(line) => self.rig_file_chosen(line, &path),
             Purpose::PadTexture => self.pad_texture(&path),
-            #[cfg(feature = "painting")]
             Purpose::PaintImage(tab, image) => self.paint_image_chosen(tab, image, path),
             Purpose::UvLayout(eps) => self.export_uv_layout(&path, eps),
             Purpose::PresetBrowserThumbnail => {

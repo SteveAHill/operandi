@@ -409,7 +409,6 @@ impl Operandi {
         if self.sculpt.brush.is_some() {
             self.draw_sculpt_cursor(painter, response.hover_pos(), r);
         }
-        #[cfg(feature = "painting")]
         self.draw_paint_cursor(painter, response.hover_pos(), r);
         // Pen tablet debug readout (OPERANDI_PEN_DEBUG=1; off by
         // default): live pressure, tilt and pen end.
