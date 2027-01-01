@@ -1112,8 +1112,12 @@ impl SelOp {
                 steps,
                 offset,
                 pattern,
-            } => Ok(crate::meshops::meshop_grow_shrink::grow_pattern(
-                el.mesh, el.element, &el.edges, below, *steps, *offset, pattern,
+            } => Ok(crate::meshops::meshop_grow_shrink::grow_by_pattern(
+                el.mesh,
+                el.element,
+                &el.edges,
+                below,
+                (*steps, *offset, pattern),
             )),
             SelKind::BoundaryEdges {} => Ok(crate::meshops::meshop_grow_shrink::boundary_edges(
                 el.mesh,

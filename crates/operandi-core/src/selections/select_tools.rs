@@ -700,7 +700,7 @@ fn pattern_picks(
     pattern: &str,
 ) -> Result<Picked> {
     let s = &scene.selection;
-    use crate::meshop_types::SelElement;
+    use crate::selections::grow_pattern::{Part, grow_pattern};
     let edges = mesh.edges();
     let seed_mask = |len, ids: &[u32]| {
         let mut seeds = vec![false; len];
@@ -712,32 +712,27 @@ fn pattern_picks(
         seeds
     };
     let (element, seeds) = match s.mode {
-        Mode::Vertex => (
-            SelElement::Point,
-            seed_mask(mesh.vertices.len(), &s.vertices),
-        ),
+        Mode::Vertex => (Part::Vertex, seed_mask(mesh.vertices.len(), &s.vertices)),
         Mode::Edge => {
             let selected: std::collections::HashSet<_> = s.edges.iter().copied().collect();
             (
-                SelElement::Edge,
+                Part::Edge,
                 edges.iter().map(|e| selected.contains(e)).collect(),
             )
         }
-        Mode::Polygon => (SelElement::Polygon, seed_mask(mesh.faces.len(), &s.faces)),
+        Mode::Polygon => (Part::Polygon, seed_mask(mesh.faces.len(), &s.faces)),
         _ => return Err("Grow with Pattern needs vertex, edge or polygon mode".into()),
     };
     if !seeds.contains(&true) {
         return Err("Select vertices, edges or polygons to grow from".into());
     }
-    let mask = crate::meshops::meshop_grow_shrink::grow_pattern(
-        mesh, element, &edges, &seeds, steps, offset, pattern,
-    );
+    let mask = grow_pattern(mesh, element, &edges, &seeds, steps, offset, pattern);
     let indices = (0..mask.len() as u32).filter(|&i| mask[i as usize]);
     let mut out = Picked::default();
     match element {
-        SelElement::Point => out.vertices = Some(indices.collect()),
-        SelElement::Edge => out.edges = Some(indices.map(|i| edges[i as usize]).collect()),
-        SelElement::Polygon => out.faces = Some(indices.collect()),
+        Part::Vertex => out.vertices = Some(indices.collect()),
+        Part::Edge => out.edges = Some(indices.map(|i| edges[i as usize]).collect()),
+        Part::Polygon => out.faces = Some(indices.collect()),
     }
     Ok(out)
 }
