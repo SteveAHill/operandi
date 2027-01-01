@@ -8,6 +8,7 @@
 //! (`Editor::select_tool`). The functions take the mesh and return the
 //! elements to select; the editor applies them and adds the mirrored
 //! elements when Symmetry is on (as Select Symmetrical does).
+use crate::meshop_selection::{SelectionSpace, spacing};
 use crate::{DetriangulateOptions, Mesh, Mode, Result, Scene};
 use glam::DVec3;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -37,6 +38,12 @@ pub enum SelectRequest {
     },
     /// SL-60..62: each selected edge grown into a loop with stop rules.
     ConditionalLoop(ConditionalLoopOptions),
+    Spacing {
+        target: spacing::Target,
+        options: spacing::Options,
+        space: SelectionSpace,
+        deselect: bool,
+    },
     /// Keep rings of the current component selection according to a repeating mask.
     GrowPattern {
         steps: u32,
@@ -60,6 +67,15 @@ pub enum SelectRequest {
     SmoothingGroup(crate::smoothing_groups::GroupSelect),
 }
 impl SelectRequest {
+    /// These picks can start in item mode. Mirroring extra picks would
+    /// break their count, spacing or adjacency constraints.
+    fn is_seeded_selection(&self) -> bool {
+        matches!(
+            self,
+            Self::NonAdjacent { .. } | Self::NonAdjacentVertices { .. } | Self::Spacing { .. }
+        )
+    }
+
     pub fn label(&self) -> &'static str {
         match self {
             Self::ShortestPath | Self::PathToLast => "Shortest Path",
@@ -70,6 +86,7 @@ impl SelectRequest {
             Self::CoplanarPolygons { .. } => "Coplanar Polygons",
             Self::ConditionalLoop(_) => "Conditional Loop",
             Self::NonAdjacent { .. } => "Select Non-Adjacent Polygons",
+            Self::Spacing { target, .. } => target.label(),
             Self::GrowPattern { .. } => "Grow with Pattern",
             Self::NonAdjacentVertices { .. } => "Select Non-Adjacent Vertices",
             Self::Conditional(c) => c.label(),
@@ -677,12 +694,7 @@ impl crate::Editor {
             s.faces = f.into();
         }
         let symmetry = self.active_symmetry();
-        if symmetry.axis.is_some()
-            && !matches!(
-                request,
-                SelectRequest::NonAdjacent { .. } | SelectRequest::NonAdjacentVertices { .. }
-            )
-        {
+        if symmetry.axis.is_some() && !request.is_seeded_selection() {
             self.scene.select_symmetrical(symmetry)?;
         }
         if self.scene != before {
@@ -745,18 +757,19 @@ pub fn picked_for(scene: &Scene, request: &SelectRequest) -> Result<Picked> {
         .ok_or("Select a mesh first")?;
     let mesh = &item.mesh;
     let s = &scene.selection;
-    if s.mode == Mode::Item
-        && !matches!(
-            request,
-            SelectRequest::NonAdjacent { .. } | SelectRequest::NonAdjacentVertices { .. }
-        )
-    {
+    if s.mode == Mode::Item && !request.is_seeded_selection() {
         return Err(format!(
             "{} works on vertices, edges or polygons; pick a component mode first",
             request.label()
         ));
     }
     Ok(match request {
+        SelectRequest::Spacing {
+            target,
+            options,
+            space,
+            deselect,
+        } => spacing::picked(scene, *target, *options, *space, *deselect)?,
         SelectRequest::GrowPattern {
             steps,
             offset,

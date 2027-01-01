@@ -1,4 +1,4 @@
-<!-- help-ids: Grow with Pattern..., operandi.select.growPattern, Edges by Length..., Edges by Normal..., Edges by Direction..., Polygons by Area..., Random Selection..., Select Non-Adjacent Polygons..., Select Non-Adjacent Vertices..., Edges by Polygon Angle..., Colinear by Angle..., operandi.select.edgeLength, operandi.select.edgeNormal, operandi.select.edgeDirection, operandi.select.polygonArea, operandi.select.random, operandi.select.nonAdjacent, operandi.select.nonAdjacentVertices, operandi.select.edgePolygonAngle, operandi.select.vertexColinearAngle ; template: concept ; since: 0.1.0 -->
+<!-- help-ids: Select Polygons by Spacing..., Select Vertices by Spacing..., Select Polygon Islands by Spacing..., operandi.select.polygonsBySpacing, operandi.select.verticesBySpacing, operandi.select.polygonIslandsBySpacing, Grow with Pattern..., operandi.select.growPattern, Edges by Length..., Edges by Normal..., Edges by Direction..., Polygons by Area..., Random Selection..., Select Non-Adjacent Polygons..., Select Non-Adjacent Vertices..., Edges by Polygon Angle..., Colinear by Angle..., operandi.select.edgeLength, operandi.select.edgeNormal, operandi.select.edgeDirection, operandi.select.polygonArea, operandi.select.random, operandi.select.nonAdjacent, operandi.select.nonAdjacentVertices, operandi.select.edgePolygonAngle, operandi.select.vertexColinearAngle ; template: concept ; since: 0.1.0 -->
 # Conditional selection
 
 These commands select the elements that meet a measured condition: a length, a direction, an area, a chance, or an angle. They are in the Select > Conditional menu. Each opens a dialog with its settings first.
@@ -17,7 +17,7 @@ These commands select the elements that meet a measured condition: a length, a d
 
 The dialogs in the table also have **Deselect**, which takes the matching elements out of the selection instead of adding them. Edges by Normal and Edges by Direction compare with the last edge you selected, so select one edge first.
 
-Lengths, areas and directions are measured in world space, so a scaled mesh is measured as you see it.
+The commands in the table measure lengths, areas and directions in world space, so a scaled mesh is measured as you see it.
 
 ## Select Non-Adjacent Polygons
 
@@ -35,6 +35,26 @@ Selected vertices never share an edge. Increasing the count or percentage keeps 
 
 - [Select by shape](select-by-shape.md)
 - [Select tab](select-tab.md)
+
+## Select by spacing
+
+In **Select > Conditional**, choose what to space on the active mesh.
+
+| Command | Where Operandi measures from |
+|---|---|
+| **Polygons by Spacing...** | The average position of each polygon’s corners |
+| **Vertices by Spacing...** | Each vertex’s position |
+| **Polygon Islands by Spacing...** | The average position of all distinct vertices in each island |
+
+Polygons that share a vertex belong to the same island. Picking an island selects all its polygons, edges or vertices in the current component mode. From item mode, it selects polygons.
+
+Set **Number** to the maximum number of picks, or leave it at 0 to use **Percentage** (10% by default, rounded to the nearest whole element). For islands, these settings count islands. **Seed** controls the repeatable order. The default is 0.
+
+**Minimum Distance** is the shortest allowed straight-line distance between picks. At 0, all candidates are eligible. Increase it to spread the picks out. Operandi skips candidates too close to an earlier pick, so you may get fewer than requested. **Space** starts at **Model**. Choose **World** to include item and parent transforms.
+
+The command replaces the selection. Turn on **Deselect** with the same settings to remove those picks from a selection instead.
+
+For example, `operandi.select.verticesBySpacing number:20 minDistance:0.5 space:world seed:7` selects up to 20 vertices at least half a metre apart in world space.
 
 ## Grow with Pattern
 

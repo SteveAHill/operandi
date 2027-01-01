@@ -159,3 +159,41 @@ fn grow_pattern_command_replaces_vertex_and_edge_picks() {
     assert_eq!(a.editor.scene.selection.edges.len(), 4, "{}", a.status);
     assert!(!a.editor.scene.selection.edges.contains(&seed));
 }
+
+#[test]
+fn spacing_dialogs_and_commands_share_controls() {
+    let mut a = box_app();
+    let ctx = Context::default();
+    let size = vec2(1440., 1000.);
+    draw(&mut a, &ctx, size, vec![]);
+    for (label, word, mode) in [
+        ("Polygons", "polygons", Mode::Polygon),
+        ("Vertices", "vertices", Mode::Vertex),
+        ("Polygon Islands", "polygonIslands", Mode::Polygon),
+    ] {
+        a.editor.scene.selection.mode = Mode::Polygon;
+        a.execute(&format!("Select {label} by Spacing..."));
+        assert!(a.select_dialog.is_some(), "{}", a.status);
+        draw(&mut a, &ctx, size, vec![]);
+        a.select_dialog = None;
+        let command =
+            format!("operandi.select.{word}BySpacing seed:7 number:1 minDistance:0.1 space:world");
+        a.execute(&command);
+        assert_eq!(a.editor.scene.selection.mode, mode, "{}", a.status);
+        let count = |a: &Operandi| {
+            if mode == Mode::Polygon {
+                a.editor.scene.selection.faces.len()
+            } else {
+                a.editor.scene.selection.vertices.len()
+            }
+        };
+        assert_eq!(
+            count(&a),
+            if word == "polygonIslands" { 6 } else { 1 },
+            "{}",
+            a.status
+        );
+        a.execute(&format!("{command} deselect:true"));
+        assert_eq!(count(&a), 0, "{}", a.status);
+    }
+}

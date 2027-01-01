@@ -2409,6 +2409,16 @@ fn retopo_and_polygon_phrases(r: &mut Commands) {
         on_words(r, &["operandi.select.polygonArea"], |a, c| {
             a.select_tool_line(K::PolygonsByArea, c.rest)
         });
+        use operandi_core::meshop_selection::spacing::Target;
+        on_words(r, &["operandi.select.polygonsBySpacing"], |a, c| {
+            a.select_tool_line(K::Spacing(Target::Polygons), c.rest)
+        });
+        on_words(r, &["operandi.select.verticesBySpacing"], |a, c| {
+            a.select_tool_line(K::Spacing(Target::Vertices), c.rest)
+        });
+        on_words(r, &["operandi.select.polygonIslandsBySpacing"], |a, c| {
+            a.select_tool_line(K::Spacing(Target::PolygonIslands), c.rest)
+        });
         on_words(r, &["operandi.select.growPattern"], |a, c| {
             a.select_tool_line(K::GrowPattern, c.rest)
         });

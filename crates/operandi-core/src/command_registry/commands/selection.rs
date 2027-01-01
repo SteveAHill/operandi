@@ -126,6 +126,18 @@ pub(super) const COMMANDS: &[Entry] = &[
         .aliases(&["Polygons by Area..."])
         .args(&[opt("compare", ArgType::Choice(&["less", "range", "greater"]), N, Some("range")), opt("value", FLOAT, N, Some("0.01")), opt("min", FLOAT, N, Some("0")), opt("max", FLOAT, N, Some("1")), opt("deselect", BOOL, N, Some("false"))])
         .operandi().undo(),
+    script("operandi.select.polygonsBySpacing", Selection, "Selects seeded polygons at least the minimum distance apart. With no arguments, opens the dialog.")
+        .aliases(&["Select Polygons by Spacing..."])
+        .args(&[opt("seed", INT, N, Some("0")), opt("number", INT, N, Some("0")), opt("percentage", FLOAT, N, Some("10")), opt("minDistance", FLOAT, N, Some("0")), opt("space", ArgType::Choice(&["model", "world"]), N, Some("model")), opt("deselect", BOOL, N, Some("false"))])
+        .operandi().undo(),
+    script("operandi.select.verticesBySpacing", Selection, "Selects seeded vertices at least the minimum distance apart. With no arguments, opens the dialog.")
+        .aliases(&["Select Vertices by Spacing..."])
+        .args(&[opt("seed", INT, N, Some("0")), opt("number", INT, N, Some("0")), opt("percentage", FLOAT, N, Some("10")), opt("minDistance", FLOAT, N, Some("0")), opt("space", ArgType::Choice(&["model", "world"]), N, Some("model")), opt("deselect", BOOL, N, Some("false"))])
+        .operandi().undo(),
+    script("operandi.select.polygonIslandsBySpacing", Selection, "Selects seeded polygon islands at least the minimum distance apart. With no arguments, opens the dialog.")
+        .aliases(&["Select Polygon Islands by Spacing..."])
+        .args(&[opt("seed", INT, N, Some("0")), opt("number", INT, N, Some("0")), opt("percentage", FLOAT, N, Some("10")), opt("minDistance", FLOAT, N, Some("0")), opt("space", ArgType::Choice(&["model", "world"]), N, Some("model")), opt("deselect", BOOL, N, Some("false"))])
+        .operandi().undo(),
     script("operandi.select.growPattern", Selection, "Replaces the current selection with rings kept by a repeating pattern. With no arguments, opens the dialog.")
         .aliases(&["Grow with Pattern..."])
         .args(&[opt("steps", INT, N, Some("2")), opt("offset", INT, N, Some("0")), opt("pattern", TEXT, N, Some("10"))])

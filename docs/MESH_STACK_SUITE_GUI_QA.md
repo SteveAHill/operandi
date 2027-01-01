@@ -359,3 +359,10 @@ Undo, redo and reopen the saved scene to check the same shape.
 1. On a 5 × 5 quad grid, select the centre polygon and choose Select > Conditional > Grow with Pattern. Cancel and check the original pick remains.
 2. Apply Steps 2, Offset 0 and Pattern `10`. Check the centre and 16 outer polygons are selected. Undo and redo the change.
 3. In a Mesh Stack selection, put Grow with Pattern above a centre polygon pick. The same settings should give the same 17 polygons. Change Offset to 1 and check only the eight neighbours remain after saving and reopening.
+
+## Select by spacing
+
+1. Use a grid of unit quads. In Select > Conditional > Vertices by Spacing, choose 100%, Number 0 and Minimum Distance 1.5 m. Check neighbouring vertices are skipped. Repeat with Deselect and check the picks disappear. Undo.
+2. Scale the item by 2 without applying the transform. Repeat in World space and check all vertices qualify. Repeat with Polygons by Spacing and compare centres.
+3. On disconnected groups of polygons, choose Polygon Islands by Spacing with Number 1. Check the entire island is selected in vertex, edge and polygon modes.
+4. Compare each menu result with the same Mesh Stack settings. Save and reopen the scene, and check the picks and measurement space are preserved.

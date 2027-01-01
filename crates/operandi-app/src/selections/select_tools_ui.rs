@@ -7,6 +7,7 @@
 //! last values (UIC-95).
 use crate::*;
 use operandi_core::DetriangulateOptions;
+use operandi_core::meshop_selection::{SelectionSpace, spacing};
 use operandi_core::select_tools::{
     COLINEAR_DISTANCE, COPLANAR_FLATNESS, ConditionalLoopOptions, CoplanarPolygonOptions,
     SHARP_MAX, SHARP_MIN, SelectRequest,
@@ -29,6 +30,7 @@ pub(crate) enum SelectDialogKind {
     PolygonsByArea,
     RandomSelection,
     NonAdjacent,
+    Spacing(spacing::Target),
     GrowPattern,
     NonAdjacentVertices,
     EdgesByPolygonAngle,
@@ -63,6 +65,52 @@ fn compare_rows(unit: form::Unit, value: f64, min: f64, max: f64, what: &str) ->
             .tip("Range: to"),
     ]
 }
+fn spacing_rows(target: spacing::Target, deselect: form::Row) -> Vec<form::Row> {
+    use form::{Row, Unit};
+    let tip = match target {
+        spacing::Target::Polygons => "Minimum distance between polygon centres",
+        spacing::Target::Vertices => "Minimum distance between vertices",
+        spacing::Target::PolygonIslands => {
+            "Minimum distance between the centres of connected polygon islands"
+        }
+    };
+    vec![
+        Row::number("seed", "Seed", Unit::Count, 0.)
+            .range(0., u32::MAX as f64)
+            .tip("Changes the repeatable selection order"),
+        Row::number("number", "Number", Unit::Count, 0.)
+            .range(0., u32::MAX as f64)
+            .tip("Maximum number to select. Zero uses Percentage"),
+        Row::number("percentage", "Percentage", Unit::Percent, 10.)
+            .range(0., 100.)
+            .when(form::When::NumberZero("number")),
+        Row::number("minDistance", "Minimum Distance", Unit::Distance, 0.)
+            .range(0., 1e9)
+            .tip(tip),
+        Row::choice("space", "Space", &["Model", "World"], 0)
+            .tip("World includes the item and parent transforms"),
+        deselect,
+    ]
+}
+
+fn spacing_request(target: spacing::Target, v: &form::Values) -> SelectRequest {
+    SelectRequest::Spacing {
+        target,
+        options: spacing::Options {
+            seed: v.number("seed").round() as u32,
+            number: v.number("number").round() as u32,
+            percent: v.number("percentage"),
+            min_distance: v.number("minDistance"),
+        },
+        space: if v.choice("space") == 1 {
+            SelectionSpace::World
+        } else {
+            SelectionSpace::Model
+        },
+        deselect: v.bool("deselect"),
+    }
+}
+
 fn grow_pattern_rows() -> Vec<form::Row> {
     use form::{Row, Unit};
     vec![
@@ -92,6 +140,7 @@ impl SelectDialogKind {
             Self::PolygonsByArea => "Select Polygons by Area",
             Self::RandomSelection => "Random Selection",
             Self::NonAdjacent => "Select Non-Adjacent Polygons",
+            Self::Spacing(target) => target.label(),
             Self::GrowPattern => "Grow with Pattern",
             Self::NonAdjacentVertices => "Select Non-Adjacent Vertices",
             Self::EdgesByPolygonAngle => "Select Edges by Polygon Angle",
@@ -129,6 +178,7 @@ impl SelectDialogKind {
                 rows.push(deselect());
                 rows
             }
+            Self::Spacing(target) => spacing_rows(target, deselect()),
             Self::GrowPattern => grow_pattern_rows(),
             Self::NonAdjacentVertices => vec![
                 Row::number("seed", "Seed", Unit::Count, 0.).range(0., u32::MAX as f64),
@@ -282,6 +332,7 @@ impl SelectDialog {
                 keep_sets: v.bool("keep_sets"),
                 ..Default::default()
             }),
+            SelectDialogKind::Spacing(target) => spacing_request(target, v),
             SelectDialogKind::GrowPattern => SelectRequest::GrowPattern {
                 steps: v.number("steps").round() as u32,
                 offset: v.number("offset").round() as i32,

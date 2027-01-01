@@ -41,6 +41,18 @@
       "label": "Non-Adjacent Vertices..."
     },
     {
+      "command": "Select Polygons by Spacing...",
+      "label": "Polygons by Spacing..."
+    },
+    {
+      "command": "Select Vertices by Spacing...",
+      "label": "Vertices by Spacing..."
+    },
+    {
+      "command": "Select Polygon Islands by Spacing...",
+      "label": "Polygon Islands by Spacing..."
+    },
+    {
       "command": "Grow with Pattern...",
       "label": "Grow with Pattern..."
     }

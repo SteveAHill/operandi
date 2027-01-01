@@ -1,4 +1,4 @@
-<!-- help-ids: selop.create, selop.edit, selop.group, selop.ungroup, selop.selection, Select Edges by Angle, Select Border, Select Triangles, Select Quads, Select N-gons, Select Polygons by Vertex Count, Select Polygons by Area, Select Edges by Length, Select Edges by UV Seam, Select Vertices by Edge Count, Select by Normal, Select by Plane, Select by Distance, Select N Randomly, Select Non-Adjacent Polygons, Select Non-Adjacent Vertices, Select Random Parts, Select Symmetric, Select Connected, Select by Polygon Tag, Select Coplanar Polygons, Select by Hard Edges, Select by Boolean Seam, Select Vertex Map Value, Select by Falloff, Select Conditional Loop, Grow with Pattern, operandi.growPattern.selop, Select Loop, Select Ring, loop.selop.item, ring.selop.item, pmodel.falloffSelOp, selop.loopConditional.item ; template: concept ; since: 0.1.2 -->
+<!-- help-ids: Select Polygons by Spacing, Select Vertices by Spacing, Select Polygon Islands by Spacing, selop.create, selop.edit, selop.group, selop.ungroup, selop.selection, Select Edges by Angle, Select Border, Select Triangles, Select Quads, Select N-gons, Select Polygons by Vertex Count, Select Polygons by Area, Select Edges by Length, Select Edges by UV Seam, Select Vertices by Edge Count, Select by Normal, Select by Plane, Select by Distance, Select N Randomly, Select Non-Adjacent Polygons, Select Non-Adjacent Vertices, Select Random Parts, Select Symmetric, Select Connected, Select by Polygon Tag, Select Coplanar Polygons, Select by Hard Edges, Select by Boolean Seam, Select Vertex Map Value, Select by Falloff, Select Conditional Loop, Grow with Pattern, operandi.growPattern.selop, Select Loop, Select Ring, loop.selop.item, ring.selop.item, pmodel.falloffSelOp, selop.loopConditional.item ; template: concept ; since: 0.1.2 -->
 # Mesh Stack selections
 
 A step in a mesh's **Mesh Stack** can work on part of the mesh instead of
@@ -73,6 +73,8 @@ Double-click a row, or right-click it and choose **Rename…**. Enter or
 clicking elsewhere commits the name. Escape cancels. If the name is taken,
 a number is added. The **Type** in Properties still shows what the step
 does. Renaming a shared selection updates its name everywhere it is used.
+
+For the three **by Spacing** rules, **Seed** sets the repeatable order. **Number** limits the picks. At 0, **Percentage** sets the count instead. Both Seed and Number start at 0. An island counts as one pick. A large **Minimum Distance** can leave fewer picks than requested. Use **Subtract** to remove matches from the selection below.
 
 ## Space
 
@@ -196,6 +198,9 @@ Positions and sizes are in the mesh's own space.
 | **Select Non-Adjacent Vertices** | Vertices picked in a stable seeded order without sharing an edge, for steps that work on vertices; an edge or polygon step gets nothing from it. **Number** 0 uses **Percentage**. | Seed 0, Number 0, Percentage 10% |
 | **Select Non-Adjacent Polygons** | Polygons picked in a stable seeded order without shared points or edges. **Allow Shared Vertex** permits touching at points. **Number** 0 uses **Percentage**. | Seed 0, Number 0, Percentage 10% |
 | **Select N Randomly** | **Number** elements at random, or **Percentage** of them when Number is 0. **Seed** gives another pick. | 10 |
+| **Select Polygons by Spacing** | Picks polygons whose centres are at least **Minimum Distance** apart. | 10%, 0 m |
+| **Select Vertices by Spacing** | Picks vertices at least **Minimum Distance** apart. | 10%, 0 m |
+| **Select Polygon Islands by Spacing** | Picks whole islands of polygons joined by shared vertices. Measures between the averages of each island’s distinct vertex positions. | 10%, 0 m |
 | **Select Random Parts** | Whole connected parts, each with **Chance**. | 50% |
 | **Select Symmetric** | The mirror image of the selection below it, across the checked axes together. Set **Blend Mode** to **Add** to keep both halves. | Reflect X |
 | **Select by Falloff** | Elements where the step's own falloff is at least **Threshold**, measured at each element's centre (a polygon's middle, an edge's midpoint, a point itself). The step copies the active falloff from the **Falloff** menu when you add it; **Use Active Falloff** and **Clear Falloff** change it. With no falloff it picks nothing. | 50% |

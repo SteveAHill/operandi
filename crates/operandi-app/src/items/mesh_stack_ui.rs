@@ -392,6 +392,27 @@ pub(crate) fn selop_kind_rows(
             "A group: its rows are under it in the Mesh Stack list. They combine into one \
              selection first, then this row blends it in.",
         ),
+        SelKind::PolygonsBySpacing(options)
+        | SelKind::VerticesBySpacing(options)
+        | SelKind::PolygonIslandsBySpacing(options) => {
+            use crate::form::{Unit, rows};
+            seeded_count_rows(
+                ui,
+                &mut options.seed,
+                &mut options.number,
+                &mut options.percent,
+                "Maximum number to select. Zero uses Percentage",
+            );
+            rows::number_d(
+                ui,
+                "Minimum Distance",
+                &mut options.min_distance,
+                0.,
+                Unit::Distance,
+                0.0..=1e9,
+                "Minimum spacing between vertices, polygon centres or polygon island centres",
+            );
+        }
         SelKind::Kit(pick) => kit_rule_rows(ui, pick),
         _ => rule_kind_rows(ui, kind, active_falloff),
     }
@@ -814,9 +835,35 @@ fn reshape_rows(ui: &mut Ui, kind: &mut SelKind) {
 /// field limit only; more rings than a mesh has change nothing).
 const GROW_STEPS_LIMIT: i32 = 1000;
 
+fn seeded_count_rows(ui: &mut Ui, seed: &mut u32, number: &mut u32, percent: &mut f64, tip: &str) {
+    use crate::form::{Unit, rows};
+    rows::number_d(
+        ui,
+        "Seed",
+        seed,
+        0,
+        Unit::Count,
+        0..=u32::MAX,
+        "Changes the repeatable selection order",
+    );
+    rows::number_d(ui, "Number", number, 0, Unit::Count, 0..=u32::MAX, tip);
+    let why = (*number != 0).then_some("Set Number to 0 first");
+    ui.gated_ui(why, |ui| {
+        rows::number_d(
+            ui,
+            "Percentage",
+            percent,
+            10.,
+            Unit::Percent,
+            0.0..=100.0,
+            "The share requested when Number is 0",
+        );
+    });
+}
+
 /// The rows of Select Non-Adjacent Polygons and Vertices.
 fn non_adjacent_rows(ui: &mut Ui, kind: &mut SelKind) {
-    use crate::form::{Unit, rows};
+    use crate::form::rows;
     let (seed, number, percent, tip, shared) = match kind {
         SelKind::NonAdjacent {
             number,
@@ -843,28 +890,7 @@ fn non_adjacent_rows(ui: &mut Ui, kind: &mut SelKind) {
         ),
         _ => return,
     };
-    rows::number_d(
-        ui,
-        "Seed",
-        seed,
-        0,
-        Unit::Count,
-        0..=u32::MAX,
-        "Changes the repeatable selection order",
-    );
-    rows::number_d(ui, "Number", number, 0, Unit::Count, 0..=u32::MAX, tip);
-    let why = (*number != 0).then_some("Set Number to 0 first");
-    ui.gated_ui(why, |ui| {
-        rows::number_d(
-            ui,
-            "Percentage",
-            percent,
-            10.,
-            Unit::Percent,
-            0.0..=100.0,
-            "The share requested when Number is 0",
-        );
-    });
+    seeded_count_rows(ui, seed, number, percent, tip);
     if let Some(shared) = shared {
         rows::check_d(
             ui,
