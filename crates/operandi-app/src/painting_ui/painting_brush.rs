@@ -1580,8 +1580,7 @@ impl Operandi {
 
     /// One dab at `place`, through the Tablet Nozzle when it is on
     /// (PNT-140, 141): its strength, size, rotation and jitter; without it,
-    /// the dab is at full strength and only the inks read the pen (PPR-05,
-    /// PPR-06).
+    /// pressure drives strength as in stage 2.
     fn nozzle_dab(&self, live: &mut LivePaint, place: DabPlace, speed: f64) {
         let center = glam::DVec2::new(f64::from(place.screen.x), f64::from(place.screen.y));
         let direction = live
@@ -1606,9 +1605,8 @@ impl Operandi {
                 m.angle,
             );
         } else {
-            live.stroke.ink_pressure = Some(place.pressure);
-            live.stroke.dab(center, live.radius, Some(place.point), 1.);
-            live.stroke.ink_pressure = None;
+            live.stroke
+                .dab(center, live.radius, Some(place.point), place.pressure);
         }
         live.stroke.near = None;
         live.dabs += 1;

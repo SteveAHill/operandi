@@ -24,9 +24,7 @@ show, run the binary inside the bundle: `OPERANDI_PEN_DEBUG=1 ".../Contents/MacO
 - [ ] Without the variable the readout is not drawn.
 
 ## Sculpt (stage 2)
-- [ ] Tablet Nozzle off: Push, Move and Emboss with a light pen do the same
-  as the mouse.
-- [ ] Tablet Nozzle on, Push on a subdivided cube: a light stroke raises less than a hard
+- [ ] Push on a subdivided cube: a light stroke raises less than a hard
   one; a stroke getting harder along its path ramps up smoothly (no
   steps between frames).
 - [ ] Each stroke is one undo step ("Push Stroke"); Undo/Redo restore it.
