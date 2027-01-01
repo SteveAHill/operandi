@@ -1,6 +1,7 @@
 //! The Checker's pictures as the fill shader and the card see them.
 use super::*;
 use crate::Operandi;
+use crate::gpu_memory::{GIB, Sample};
 use eframe::egui::{Context, vec2};
 
 /// The shader's sizes add up to the buffer's.
@@ -25,6 +26,15 @@ fn drawn(app: &mut Operandi, ctx: &Context) -> Vec<u8> {
     gpu.read_view(app.active_view).unwrap().1
 }
 
+/// From here on every reading of the card says this, however often the app
+/// asks and whatever else runs on the machine: a real one can land between
+/// two frames and bring a dropped picture back.
+fn card_reads(app: &mut Operandi, used: u64) {
+    let budget = 64 * GIB;
+    app.gpu_memory
+        .set_test_card_reading(Sample { used, budget });
+}
+
 /// UVC-11, 16: each picture shows on a plain cube at once, a colour one in
 /// colour; the card holds those shown, and without room for them the cube
 /// has Numbered.
@@ -38,6 +48,7 @@ fn each_picture_shows_on_the_model() {
     crate::theme::install(&ctx);
     let mut app = crate::tests::box_app();
     app.viewport_gpu = Some(ViewportGpu::new(state));
+    card_reads(&mut app, GIB);
     let plain = drawn(&mut app, &ctx);
     app.execute("operandi.view3d.showChecker true");
     let numbered = drawn(&mut app, &ctx);
@@ -59,10 +70,11 @@ fn each_picture_shows_on_the_model() {
         seen.push(now);
     }
     assert!(held(&app) > 0);
-    app.viewport_gpu
-        .as_mut()
-        .unwrap()
-        .budget_optional_surfaces(0, true);
-    assert_eq!(held(&app), 0);
+    // Over the mark for optional pictures, under the one for meshes.
+    card_reads(&mut app, 48 * GIB);
     assert!(drawn(&mut app, &ctx) == numbered, "no room: Numbered");
+    assert_eq!(held(&app), 0);
+    card_reads(&mut app, GIB);
+    let lines = seen.last().unwrap();
+    assert!(drawn(&mut app, &ctx) == *lines, "room again: Lines");
 }
