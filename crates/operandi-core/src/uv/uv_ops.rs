@@ -1444,7 +1444,8 @@ fn orient(u: &Uvs<'_>, out: &mut Rows, faces: &[usize], choice: AxisChoice) {
 }
 
 /// Quick Align's reference (UVT-54) in an island: the first selected edge
-/// in it, or the line between its first two selected points.
+/// in it, or the line between its first two selected points. An edge picked
+/// on another island's side of a seam is no reference here (#3181).
 fn reference_segment(u: &Uvs<'_>, s: &Selection, faces: &[usize]) -> Option<(DVec2, DVec2)> {
     let mesh = u.mesh;
     let corner_of = |p: u32| {
@@ -1453,8 +1454,13 @@ fn reference_segment(u: &Uvs<'_>, s: &Selection, faces: &[usize]) -> Option<(DVe
             Some((f, c))
         })
     };
+    let picks = s.uv_edge_picks(u.map);
     match s.mode {
         Mode::Edge => s.edges.iter().find_map(|&(a, b)| {
+            let side = picks.and_then(|p| p.face(edge_key(a, b)));
+            if side.is_some_and(|f| !faces.contains(&(f as usize))) {
+                return None;
+            }
             faces.iter().find_map(|&f| {
                 let v = &mesh.faces[f].vertices;
                 let ca = v.iter().position(|&x| x == a)?;

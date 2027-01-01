@@ -289,3 +289,23 @@ fn island_commands_keep_to_the_picked_side_of_a_seam() {
         assert_eq!(quad(&e, 1), right, "{op:?} changed the unpicked island");
     }
 }
+
+/// #3181: Quick Align turns an island by the edge picked on it, not by one
+/// picked earlier on the island across a seam.
+#[test]
+fn quick_align_ignores_an_edge_picked_on_the_next_island() {
+    // The middle square's left and right edges lean by different angles.
+    let mut middle = square((1., 1.), 1., 20.);
+    middle[2] += DVec2::new(0.4, 0.);
+    let turned = |picks: &[((u32, u32), Option<u32>)]| {
+        let row = vec![square((0., 3.), 1., 0.), middle, square((4., 0.), 1., 0.)];
+        let mut e = picked(grid(&[row]), picks);
+        e.dispatch(Command::UvOp(UvOp::QuickAlign(AxisChoice::Auto)))
+            .unwrap();
+        quad(&e, 1)
+    };
+    let right_edge = ((2, 6), Some(1));
+    let alone = turned(&[right_edge]);
+    assert!((alone[2] - alone[1]).x.abs() < 1e-9, "the edge is upright");
+    assert_eq!(turned(&[((1, 5), Some(0)), right_edge]), alone);
+}
