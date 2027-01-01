@@ -306,7 +306,7 @@ impl UvView {
         pos2(r.center().x + d.x as f32, r.center().y - d.y as f32)
     }
 
-    pub(super) fn to_uv(&self, r: Rect, p: Pos2) -> DVec2 {
+    pub(crate) fn to_uv(&self, r: Rect, p: Pos2) -> DVec2 {
         let d = p - r.center();
         self.center + DVec2::new(d.x as f64, -d.y as f64) / self.zoom
     }
@@ -845,6 +845,7 @@ impl Operandi {
         }
         let painter = ui.painter_at(r);
         self.paint_uv_view(&painter, view, r, &uv);
+        self.draw_uv_clone_source(&painter, response.hover_pos(), r, &uv);
         self.uv_view_header(ui, r, &mut uv);
         if !self.is_uv_editor(view) {
             self.paint_view_dot(ui, view, whole);
