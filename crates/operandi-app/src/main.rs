@@ -2602,7 +2602,7 @@ impl Operandi {
         self.dirty_by(|a, b| a == b)
     }
     fn dirty_by(&self, same: fn(&Scene, &Scene) -> bool) -> bool {
-        needs_saving(&self.editor, &self.saved, same)
+        !self.in_practice_scene() && needs_saving(&self.editor, &self.saved, same)
     }
     fn request_file(&mut self, a: FileAction) {
         if self.pending.is_some() || self.file_dialog.is_some() {

@@ -1302,6 +1302,19 @@ Added 2026-11-14, the maintainer's OK.
   buttons. While it is open, Help > Tips brings it forward, and while it shows
   the launch's tip comes up in it and no window opens. The arrow keys and Esc
   stay the scene's there.
+  **Lessons** share the window and the panel (the maintainer, 2027-01-01): **Tips**
+  and **Lessons** buttons along the top, a list, and one lesson at a time as a goal
+  and steps, at the level the person picks: Goal Only, Short or Detailed. A
+  lesson runs in a practice scene tab of its own with every tool setting as
+  shipped, and **Stop Lesson** or closing the window closes that tab and gives the
+  user's scene, settings and tool bar tab back. Any way of doing a step counts.
+  In the window, a lesson has a smaller window of its own at the 3D view's top
+  left, clear of the scene.
+  **Show Me** does the step and undoes it (**Next Step** and **Show the Rest**
+  keep it going), **Skip Step** does it and goes on. A step says what is off when
+  it knows. Esc
+  drops the tool, as anywhere, and doesn't end a lesson, also in the window. A
+  lesson that no longer fits the version leaves the list.
 - **UIC-182** **Changes in a popover apply live**, as you make them. No OK,
   Cancel or Apply. Each change is one undo step (a whole drag counts as one).
   Closing it, any way, keeps the changes. Esc during a drag cancels only that

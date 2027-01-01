@@ -484,11 +484,8 @@ fn a_tip_about_a_key_you_have_not_set_is_left_out() {
     );
 }
 
-/// The check on every tip that ships.
-#[test]
-fn every_tip_is_fit_to_ship() {
-    assert_eq!(Tip::all().len(), Tip::files(), "a tip file doesn't read");
-    // The names scripts/guide-name-check.sh keeps out of the guide.
+/// The names scripts/guide-name-check.sh keeps out of the guide.
+pub(super) fn guide_names() -> Vec<String> {
     let script = include_str!("../../../../../scripts/guide-name-check.sh");
     let line = script.lines().find_map(|l| l.strip_prefix("NAMES='"));
     let names: Vec<String> = line
@@ -498,6 +495,19 @@ fn every_tip_is_fit_to_ship() {
         .map(|n| n.split([' ', '(', '?']).next().unwrap().to_owned())
         .collect();
     assert!(names.iter().any(|n| n == "blender"), "{names:?}");
+    names
+}
+
+/// The Tips window is open.
+pub(super) fn in_tips(a: &Operandi) -> bool {
+    a.tips.open.is_some()
+}
+
+/// The check on every tip that ships.
+#[test]
+fn every_tip_is_fit_to_ship() {
+    assert_eq!(Tip::all().len(), Tip::files(), "a tip file doesn't read");
+    let names = guide_names();
     let mut t = Test::launched(&seen_all(""));
     for (i, tip) in Tip::all().iter().enumerate() {
         let png = eframe::icon_data::from_png_bytes(tip.picture).unwrap();
