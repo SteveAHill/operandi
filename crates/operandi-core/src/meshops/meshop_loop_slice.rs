@@ -172,9 +172,12 @@ impl TypedOp for LoopSliceOp {
         if t.rings.is_empty() {
             return Ok(ctx.input.clone());
         }
-        let edges_chosen = ctx.selection.is_some() && ctx.element == SelElement::Edge;
-        let (mesh, _, _) = crate::slice::loop_slice_cut(ctx.input, &t, &[], edges_chosen)?;
-        Ok(mesh)
+        let reach = if ctx.selection.is_some() && ctx.element == SelElement::Edge {
+            crate::slice::RingReach::SelectedEdges
+        } else {
+            crate::slice::RingReach::Picked
+        };
+        Ok(crate::slice::loop_slice_cut(ctx.input, &t, &[], reach)?.mesh)
     }
 }
 

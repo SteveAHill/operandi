@@ -5367,7 +5367,8 @@ chosen for them.
   the centre, 0 at half the radius (`FOLD_CROSSOVER`), +1 at the rim, where
   the tip fades it to nothing. Additive, along the Average normal
   [provisional].
-- **SCB-02 Clay (SCT-Q06, Q07).** The plane is the surface at the press
+- **SCB-02 Clay (SCT-Q06, Q07).** (Since 2027-01-01 this is Clay with Ctrl
+  only; the plain stroke builds up by CLB-01..07.) The plane is the surface at the press
   (sampled with Blender's plane sampler from the press positions) moved
   Level × radius along the Normal Mode direction (Average). Points below
   move toward it by Offset Amount × weight per dab and never past it, so a
@@ -7667,7 +7668,8 @@ reading below is built and marked *provisional* in code.
 - **UV-B07 UV Editor window** (UVT-200): one at a time; its tool strip has
   Move, Rotate, Scale, Transform, Unwrap, Pack and the island buttons
   ("the common UV tools", our pick). *Provisional.*
-- **UV-B05 Checker** (UVT-114, approved Operandi extra, Jason 2026-11-16):
+- **UV-B05 Checker** (UVT-114, Jason 2026-11-16; the reference has one too,
+  with pictures to choose from, rules UVC-05..18, 2027-01-01):
   plain polygons show it through the selected map; a polygon whose
   material reads an image shows it through the map that material names.
   *Provisional.*
@@ -8988,7 +8990,7 @@ readings (numbering continues the spec's PNT-Q list where it named one):
 - **PNT-Q16** Bias is the sculpt tips' Schlick bias.
 - **PNT-Q17** Custom tip profile: a cubic Bézier from the centre (1) to
   the rim (0), handles set by In / Out Weight (length) and Slope (rise).
-  Paint's starting shape is Smooth (sculpt's stays Fat).
+  Paint's starting shape is Fat, as sculpt's (measured, PBF-05, 2027-01-01).
 - **PNT-Q18** Maximum Brush Size is 500 px, a constant (no preference page
   yet); right-drag and the Size row stop there.
 - **PNT-Q19** Live display re-sends the whole image to the GPU at most
@@ -10047,8 +10049,9 @@ window, or switch layouts. Where should docking begin? Where should a
 closed panel return, and which layout owns a floating group?
 
 *Provisional:* Drag the title strip inside the window to dock. The system
-title bar moves the window. Closing a window holding a dock panel returns
-its contents to the main window's right edge. Windows holding dock panels
+title bar moves the window. Closing a window closes the panels in it (#3166;
+the Window menu opens them again). The Toolbox, Tool Properties and a side
+column's whole group return to the main window instead. Windows holding dock panels
 belong to the layout that owns their panes. Existing palette and
 view-only window behaviours follow LAY-50 through LAY-53.
 
@@ -11404,7 +11407,9 @@ Emboss press (SF-25). 75 of the 146 reference cases match
   lines); pen pressure unchanged; pinch 0.17 and spin 0.062 rad per sample
   at 100 % (fitted to the 25 % dabs only; the 10 % and 100 % cases are off by
   up to 40 %). *Provisional.*
-- **SF-Q6** Fold's and Smooth's own profiles (SF-18, SF-20) were measured
+- **SF-Q6** (Smooth answered 2027-01-01 by SML-05 and SML-06: the tip's curve
+  scales a limit; only Ctrl with Smooth still uses the SF-18 profile.)
+  Fold's and Smooth's own profiles (SF-18, SF-20) were measured
   with the default tip only. Built: with any other tip shape or Bias, both
   follow the tip's curve. *Provisional.*
 - **SF-Q7** Scar: the sideways pull follows SF-18's wide profile (fits the

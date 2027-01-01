@@ -52,7 +52,10 @@ The owner file `../viewport.rs` declares the files and shared helpers.
   kits. `falloff_weights.rs`: the weights the views shade by, kept until
   something changes, and the mesh sizes they stop at.
   `falloff_marks_gpu.rs`: their dots and Show Edge lines, drawn by the
-  graphics card when there are many.
+  graphics card when there are many. `unpaired_points.rs`: Symmetry's
+  points without a mirror partner, drawn the same way. `stack_ghost.rs`: the
+  Mesh Stack's Shade ghost, also drawn by it. `selection_normals.rs`: Show
+  Selection Normals' dashed lines, the same way.
 - `base_memo.rs`: values computed once per drag (`BaseMemo`).
 
 ## Testing

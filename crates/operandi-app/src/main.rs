@@ -123,10 +123,10 @@ use items::vertex_maps_ui_tests;
 use items::{
     create_utility, duplicate_item_rows, groups_ui, item_common_ui, item_extras_ui, item_list_ui,
     item_transform_ui, items_tree, mesh_stack_falloff_ui, mesh_stack_selection_ui, mesh_stack_ui,
-    meshblend_ui, physics_cloth_ui, physics_constraint_axes_ui, physics_constraint_ui,
-    physics_continua_ui, physics_force_ui, physics_particle_ui, physics_smoke_ui,
-    physics_strand_ui, physics_ui, replica_rows, replicator_ui, rich_text_editor_ui, splat_ui,
-    statistics_ui, vertex_normal_ui, volume_ui,
+    meshblend_ui, physics_cloth_solid_ui, physics_cloth_ui, physics_constraint_axes_ui,
+    physics_constraint_ui, physics_continua_ui, physics_force_ui, physics_particle_ui,
+    physics_smoke_ui, physics_strand_ui, physics_ui, replica_rows, replicator_ui,
+    rich_text_editor_ui, splat_ui, statistics_ui, vertex_normal_ui, volume_ui,
 };
 #[cfg(test)]
 #[allow(unused_imports)]
@@ -200,9 +200,8 @@ use view::{
 use view::{
     action_center_click, camera, cursor_wrap, duplicate_view, fixed_grid_overlay, handle_ids,
     handle_tips, haul_view, orbit_selected, orbit_throw, path_slice_view, path_tool_view, picking,
-    selection_normals, slice_view, snap_kinds, snap_service, snapping, snaps_panel,
-    subdivision_view, trackball_offer, view_display, view_display_ui, view_fov, view_nav,
-    viewport_buttons, viewport_properties,
+    slice_view, snap_kinds, snap_service, snapping, snaps_panel, subdivision_view, trackball_offer,
+    view_display, view_display_ui, view_fov, view_nav, viewport_buttons, viewport_properties,
 };
 mod menus;
 #[allow(unused_imports)]
@@ -680,6 +679,9 @@ operandi_state! {
     falloff_weights_memo: viewport::FalloffWeightsMemo,
     /// Its dots and lines, as lists for the graphics card.
     falloff_marks_memo: viewport::FalloffMarksMemo,
+    selection_normals_memo: viewport::SelectionNormalsMemo,
+    stack_ghost_memo: viewport::FalloffMarksMemo,
+    unpaired_points_memo: viewport::UnpairedPointsMemo,
     /// DForm's ring shading, the same way.
     ring_reach_memo: viewport::RingReachMemo,
     /// FO-05: the next press off the handles draws the geometric falloff
@@ -891,6 +893,8 @@ operandi_state! {
     /// The Alt+Shift+wheel field of view readout: which view, and until
     /// when (egui time) it shows (view_fov.rs).
     fov_readout: Option<(u32, f64)>,
+    /// The tool instructions under the views (center_bar.rs).
+    center_bar: window_layout::center_bar::CenterBar,
     /// The dragged values at the bottom of the view (value_strip.rs).
     value_strip: tools::value_strip::ValueStrip,
     /// The transform drag's per-axis label (drag_readout.rs).
@@ -1030,6 +1034,9 @@ operandi_state! {
     tool_view: uv_view::ToolView,
     /// UV views whose "3D" button was pressed this frame.
     uv_views_to_close: Vec<u32>,
+    /// A UV view's Checker button was pressed this frame: what the 3D
+    /// views take over (uv_checker_ui.rs).
+    uv_checker_for_3d: Option<bool>,
     /// The open Boolean dialog (BOOL-23) and its refusal notice (BOOL-19).
     boolean: Option<boolean_dialog::BooleanDialog>,
     boolean_notice: Option<boolean_dialog::BooleanNotice>,
@@ -3213,6 +3220,7 @@ impl Operandi {
             (self.usd_import.is_some(), "USD import options"),
             (self.obj_import.is_some(), "OBJ import options"),
             (self.export_selected.is_some(), "Export Selected Layers"),
+            (self.sculpt.hud.asks_off(), "Turn Off MultiRes question"),
             (self.import_message.is_some(), "import message"),
             (self.file_dialog.is_some(), "file dialog"),
             (self.project_dialog.is_some(), "project dialog"),
@@ -4034,6 +4042,8 @@ impl Operandi {
         overlay_rects.extend(self.channel_panel(ctx));
         overlay_rects.extend(self.mini_properties_window(ctx));
         overlay_rects.extend(self.floating_props_frame(ctx));
+        // First: the value strip stands on the Sculpt HUD.
+        overlay_rects.extend(self.sculpt_hud_frame(ctx));
         overlay_rects.extend(self.value_strip_frame(ctx));
         overlay_rects.extend(self.space_offer_ui(ctx));
         overlay_rects.extend(self.panel_popover_frame(ctx));
