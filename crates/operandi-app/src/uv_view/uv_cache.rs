@@ -11,7 +11,9 @@
 //! time a frame asks for them. The memo is per thread, like core's
 //! topology memo, so tests running side by side never share it.
 use super::*;
+use operandi_core::shared::WeakShared;
 use operandi_core::subdivision::SubdivisionSettings;
+use operandi_core::{Mesh, Shared};
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
@@ -239,12 +241,35 @@ thread_local! {
     static LAST: RefCell<Option<Rc<UvData>>> = const { RefCell::new(None) };
 }
 
+thread_local! {
+    /// The Mesh Stack level shown last and the content stamp it got, so
+    /// each frame finds the same `UvData` (a new slot has a new stamp).
+    static LEVEL: RefCell<Option<(WeakShared<Mesh>, u64)>> = const { RefCell::new(None) };
+}
+
+/// The content stamp for `mesh`, a Mesh Stack's level put in `slot`.
+pub(super) fn level_stamp(mesh: &Shared<Mesh>, slot: &operandi_core::MeshSlot) -> u64 {
+    LEVEL.with(|level| {
+        let mut level = level.borrow_mut();
+        if let Some((_, stamp)) = level.as_ref().filter(|(last, _)| last.is(mesh)) {
+            return *stamp;
+        }
+        *level = Some((mesh.downgrade(), slot.stamp()));
+        slot.stamp()
+    })
+}
+
 /// The UV data of `item`'s mesh in `map`, from the memo when the mesh hasn't
 /// changed since it was made.
 pub(super) fn uv_data(item: &operandi_core::Item, map: &str) -> Rc<UvData> {
+    uv_data_stamped(item, item.mesh.stamp(), map)
+}
+
+/// [`uv_data`] of a mesh known by `stamp` (see [`level_stamp`]).
+pub(super) fn uv_data_stamped(item: &operandi_core::Item, stamp: u64, map: &str) -> Rc<UvData> {
     let key = UvKey {
         item: item.id,
-        stamp: item.mesh.stamp(),
+        stamp,
         map: map.to_owned(),
         subdivision: item.subdivision.clone(),
     };

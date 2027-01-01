@@ -563,7 +563,13 @@ mod tests {
             );
             let out = ctx.run(egui::RawInput::default(), |ctx| {
                 let painter = ctx.layer_painter(egui::LayerId::background());
-                app.paint_uv_polygons(&painter, rect, &uv, &item.mesh, &data);
+                app.paint_uv_polygons(
+                    &painter,
+                    rect,
+                    &uv,
+                    (&item.mesh, &app.editor.scene.selection),
+                    &data,
+                );
                 app.paint_uv_box(&painter, rect, &uv);
             });
             let mesh = out
