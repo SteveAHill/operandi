@@ -250,6 +250,17 @@ impl Scene {
             .or_else(|| super::kit_materials::value_command(self, target, key, text))
     }
 
+    /// A kit material layer's value `key` as text, its kind's default when
+    /// the layer was saved before the kind had it; `None` when `target`
+    /// isn't such a layer or has no such value.
+    pub fn kit_layer_value_text(
+        &self,
+        target: crate::channels::Target,
+        key: &str,
+    ) -> Option<String> {
+        super::kit_materials::value_text(self, target, key)
+    }
+
     /// [`snapshot`] as a method, so the scene snapshot (command_registry)
     /// doesn't name the kits area.
     pub fn kit_items_snapshot(&self, rows: impl Fn(glam::DMat4) -> Value) -> Value {
