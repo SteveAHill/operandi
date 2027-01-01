@@ -1326,6 +1326,11 @@ Added 2026-11-14, the maintainer's OK.
   (the maintainer, 2026-12-24). Exception: dragging the Dynamic Toolbox
   while Space is held (UIC-66) moves it without pinning it
   (the maintainer, 2026-12-25).
+  The Add windows (Add Item, Add Mesh Operation and the like) resize by the
+  same corner, 250 × 150 at the smallest, and each opens at its own last
+  size, also after a restart. A short one hides its bottom bar, then its
+  navigation bar, so the search and lists still fit
+  (the maintainer, 2027-01-01).
 - **UIC-187** **Popovers never tear off.** No grip, no dragging out into a
   floating window, no leaving the main window (this overrides UIC-71 for
   popovers). Only floating panels tear off or move outside the main window.
