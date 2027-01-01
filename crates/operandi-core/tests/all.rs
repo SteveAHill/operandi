@@ -1563,6 +1563,8 @@ mod sculpt_clay_build;
 #[cfg(operandi_specs)]
 #[path = "sculpt_feel_cases.rs"]
 mod sculpt_feel_cases;
+#[path = "sculpt_pen_pressure.rs"]
+mod sculpt_pen_pressure;
 #[path = "sculpt_selection.rs"]
 mod sculpt_selection;
 #[path = "sculpt_smooth_limit.rs"]
