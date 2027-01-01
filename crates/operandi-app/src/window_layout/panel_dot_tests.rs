@@ -188,12 +188,20 @@ fn dot_index(out: &egui::FullOutput, center: Pos2) -> Option<usize> {
     })
 }
 
-/// Where in the drawing order the last solid rectangle over `area` is.
+/// Where in the drawing order the last background over `area` is.
 fn last_cover(out: &egui::FullOutput, area: Rect) -> Option<usize> {
-    out.shapes.iter().rposition(|s| {
-        matches!(&s.shape, egui::Shape::Rect(r)
-            if r.fill.is_opaque() && r.rect.contains_rect(area))
-    })
+    // Pop-ups are a little see-through (`theme::popup_fill`); shadows and
+    // tints are far more so.
+    const BACKGROUND_ALPHA: u8 = 200;
+    // A pop-up's background comes grouped with its shadow.
+    fn covers(shape: &egui::Shape, area: Rect) -> bool {
+        match shape {
+            egui::Shape::Rect(r) => r.fill.a() >= BACKGROUND_ALPHA && r.rect.contains_rect(area),
+            egui::Shape::Vec(shapes) => shapes.iter().any(|s| covers(s, area)),
+            _ => false,
+        }
+    }
+    out.shapes.iter().rposition(|s| covers(&s.shape, area))
 }
 
 #[test]
