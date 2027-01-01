@@ -32,12 +32,15 @@ bar tab come back when the lesson ends.
 
 The step to do now is lit, and a step is ticked as soon as it is done. Use its
 key, a menu or a button: any way counts. Undo works too, and the lesson goes back
-with you.
+with you. If something is off, such as the wrong polygon being selected, the
+lesson says so.
 
 - **Goal Only**, **Short** and **Detailed** choose how much it tells you.
   Operandi remembers your choice.
 - **Show Me** does the step once, then undoes it so you can do it. A click or a
-  key stops it early.
+  key stops it early. While it plays, **Next Step** goes straight on to the next
+  step and **Show the Rest** plays the lesson to its end. All of it is undone
+  afterwards.
 - **Skip Step** does the step for you and goes on.
 - **Stop Lesson** closes the practice scene and goes back to yours. So does
   closing the Tips window.

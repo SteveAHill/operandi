@@ -36,7 +36,16 @@ shipped. Nothing in it touches the user's scene or settings.
 - `show`: the command lines that carry the step out. **Show Me**, **Skip Step**
   and the check run these. A few small steps show a drag better than one big one.
 - `done`: what is true afterwards. Everything in it must hold.
+- `hints`: what to say when something is off while this step is the one to do,
+  such as a wrong selection. Each has an `if`, written like `done`, and a `say`.
+  The first that holds shows. None may hold when the step begins: the check
+  says so.
 - `{key:Action}` in any text becomes the key the user has for that action.
+
+The commands a drag comes down to: `tool.attr <tool> <setting> <value>`, a few
+times over. Holding Shift for a new bevel is `tool.apply` first. The
+[command list](../../../../docs/guide/src/reference/commands.md) has them all,
+and the Command History shows what each click and drag you make comes down to.
 
 Name commands, never a place on screen or a button's wording. Then a button can
 move or be renamed and the lesson still works.
@@ -48,9 +57,13 @@ move or be renamed and the lesson still works.
 | `mode` | The selection mode: `Vertices`, `Edges`, `Polygons`, `Items` |
 | `tool` | The open tool's command, or `none` |
 | `selected` | How many points, edges or polygons are selected |
-| `facing` | Every selected polygon faces `up` or `down` |
-| `heightOver` | The middle of the selected polygons is higher than this, in meters |
+| `selectedOver` | More than this many are selected |
+| `facing` | Every selected polygon faces `up`, `down` or `side` |
+| `heightOver`, `heightUnder` | The middle of the selected polygons is higher, or lower, than this, in meters |
 | `areaUnder` | The selected polygons cover less than this, in square meters |
+| `polygonsOver` | The mesh has more polygons than this |
+| `falloff` | The falloff that is on, as its button says it (`Linear`, `Radial`), or `none` |
+| `meshStack` | Steps the mesh's Mesh Stack has, such as `["Polygon Bevel"]`. Others may be there too |
 
 The player goes by the last step whose `done` holds. So say enough that a step
 can't look done too early: "no tool open" alone is true at the start. The check

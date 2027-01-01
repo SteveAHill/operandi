@@ -130,6 +130,7 @@ fn every_lesson_file_reads() {
         let mut words = vec![&lesson.title, &lesson.goal, &lesson.finished];
         for step in &lesson.steps {
             words.extend([&step.text, &step.why].into_iter().chain(&step.short));
+            words.extend(step.hints.iter().map(|hint| &hint.say));
             assert!(!step.show.is_empty(), "{id}: nothing shows {}", step.text);
         }
         for text in words {
@@ -200,6 +201,16 @@ fn a_lesson_that_no_longer_fits_says_which_step_and_leaves_the_list() {
     assert_eq!(a.lesson_about(&Lesson::all()[0].about), None);
 }
 
+/// A scene that can't be made is named too, not only a step.
+#[test]
+fn a_scene_line_that_fails_is_named() {
+    let mut lesson = Lesson::all()[0].clone();
+    lesson.scene.push("item.name".into());
+    let mut a = box_app();
+    let why = a.try_this_lesson(&lesson).unwrap_err();
+    assert!(why.contains("the scene's \"item.name\""), "{why}");
+}
+
 #[test]
 fn a_person_does_the_bevel_lesson_with_keys_and_the_mouse() {
     let mut t = Test::new(false);
@@ -264,6 +275,52 @@ fn show_me_undoes_itself_and_skip_step_goes_on() {
         assert_eq!(t.done(), step + 1, "{}", t.a.status);
     }
     assert_eq!(t.polygons(), 10);
+}
+
+#[test]
+fn show_me_goes_on_to_the_end_when_asked() {
+    let mut t = Test::new(false);
+    t.start("Bevel");
+    let before = t.a.editor.scene.clone();
+    t.click("Show Me");
+    // Straight on: the buttons don't end it, as a press elsewhere does.
+    t.click("Next Step");
+    let step = |t: &Test| t.a.tips.lessons.on.as_ref().unwrap().step();
+    assert_eq!((step(&t), t.done()), (1, 0));
+    t.click("Show the Rest");
+    let mut most = 0;
+    for _ in 0..40 {
+        t.wait(2.);
+        most = most.max(t.polygons());
+    }
+    assert_eq!(most, 10, "the whole bevel was shown");
+    let on = t.a.tips.lessons.on.as_ref().unwrap();
+    assert!(!on.showing() && !on.note.is_empty());
+    assert_eq!(t.done(), 0);
+    assert!(t.a.editor.scene == before);
+}
+
+#[test]
+fn it_says_what_is_off_until_it_is_put_right() {
+    let mut t = Test::new(false);
+    t.start("Bevel");
+    t.click("Skip Step");
+    let hint = |t: &mut Test, line: &str| {
+        t.a.execute(line);
+        t.frame(vec![]);
+        t.frame(vec![]);
+        t.a.tips.lessons.on.as_ref().unwrap().hint
+    };
+    let side = hint(
+        &mut t,
+        "operandi.select.elements layer:1 type:polygon mode:set numbers:0",
+    );
+    assert!(side.is_some_and(|h| h.contains("side")), "{side:?}");
+    let all = hint(&mut t, "Select All");
+    assert!(all.is_some_and(|h| h.contains("only")), "{all:?}");
+    let right = "operandi.select.elements layer:1 type:polygon mode:set numbers:5";
+    assert_eq!(hint(&mut t, right), None);
+    assert_eq!(t.done(), 2);
 }
 
 #[test]
@@ -410,4 +467,35 @@ fn a_lesson_fits_any_width() {
             }
         }
     }
+}
+
+/// The checks the Falloffs and Mesh Stack lessons need.
+#[test]
+fn a_falloff_and_a_mesh_stack_step_count() {
+    use super::lesson::{Done, Seen};
+    let done = |text: &str| serde_json::from_str::<Done>(text).unwrap();
+    let (falloff, off) = (
+        done(r#"{"falloff": "Linear"}"#),
+        done(r#"{"falloff": "none"}"#),
+    );
+    let stack = done(r#"{"meshStack": ["Polygon Bevel"]}"#);
+    let mut a = box_app();
+    let seen = Seen::of(&a);
+    assert!(falloff.missing(&seen).is_some() && stack.missing(&seen).is_some());
+    assert_eq!(off.missing(&seen), None);
+    a.execute("Falloff Linear");
+    a.execute("meshop.create type:poly.bevel.item");
+    let seen = Seen::of(&a);
+    assert_eq!(falloff.missing(&seen), None, "{}", a.status);
+    assert_eq!(stack.missing(&seen), None, "{}", a.status);
+    assert!(off.missing(&seen).is_some());
+}
+
+/// Leonard's own lesson, in this format: two bevels in one go. It shows
+/// that a second drag with Shift can be written, checked and hinted at.
+#[test]
+fn a_rim_and_a_recess_can_be_written() {
+    let text = include_str!("rim_and_recess.json");
+    let lesson: Lesson = serde_json::from_str(text).unwrap();
+    assert_eq!(box_app().try_this_lesson(&lesson), Ok(()));
 }

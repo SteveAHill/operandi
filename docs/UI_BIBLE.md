@@ -1310,7 +1310,9 @@ Added 2026-11-14, the maintainer's OK.
   user's scene, settings and tool bar tab back. Any way of doing a step counts.
   In the window, a lesson has a smaller window of its own at the 3D view's top
   left, clear of the scene.
-  **Show Me** does the step and undoes it, **Skip Step** does it and goes on. Esc
+  **Show Me** does the step and undoes it (**Next Step** and **Show the Rest**
+  keep it going), **Skip Step** does it and goes on. A step says what is off when
+  it knows. Esc
   drops the tool, as anywhere, and doesn't end a lesson, also in the window. A
   lesson that no longer fits the version leaves the list.
 - **UIC-182** **Changes in a popover apply live**, as you make them. No OK,

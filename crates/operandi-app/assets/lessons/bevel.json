@@ -18,7 +18,21 @@
       "short": "Press {key:Polygons} and click the top of the cube.",
       "at": "3D View",
       "show": ["operandi.select.elements layer:1 type:polygon mode:set numbers:5"],
-      "done": { "mode": "Polygons", "selected": 1, "facing": "up" }
+      "done": { "mode": "Polygons", "selected": 1, "facing": "up" },
+      "hints": [
+        {
+          "if": { "tool": "Bevel", "selected": 0 },
+          "say": "Nothing is selected, so Bevel would take every polygon. Drop it ({key:Drop}) and click the top."
+        },
+        {
+          "if": { "mode": "Polygons", "selectedOver": 1 },
+          "say": "More than one polygon is selected. Click only the top one."
+        },
+        {
+          "if": { "mode": "Polygons", "facing": "side" },
+          "say": "That's a side polygon. Click the top one."
+        }
+      ]
     },
     {
       "text": "Start Bevel ({key:Bevel}).",
@@ -38,7 +52,17 @@
         "tool.attr poly.bevel shift 0.2",
         "tool.attr poly.bevel inset 0.15"
       ],
-      "done": { "facing": "up", "heightOver": 0.52, "areaUnder": 0.97 }
+      "done": { "facing": "up", "heightOver": 0.52, "areaUnder": 0.97 },
+      "hints": [
+        {
+          "if": { "facing": "up", "heightUnder": 0.48 },
+          "say": "It sinks in. Drag up to raise it."
+        },
+        {
+          "if": { "facing": "up", "heightOver": 0.52 },
+          "say": "It is raised, but as wide as before. Drag right as well."
+        }
+      ]
     },
     {
       "text": "Drop the tool ({key:Drop}).",

@@ -15,7 +15,7 @@ const FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/lessons.rs"))
 
 /// What `at` says for a place in the 3D view instead of a button.
 pub(super) const VIEW: &str = crate::tools::help_mode::VIEW;
-/// What `done` says for no open tool.
+/// What `done` says for no open tool, or no falloff.
 const NO_TOOL: &str = "none";
 
 /// How much a lesson says.
@@ -75,6 +75,26 @@ pub(super) struct Step {
     /// check all run these.
     pub show: Vec<String>,
     pub done: Done,
+    /// What to say when something is off while this is the step to do. The
+    /// first whose `if` holds is shown.
+    #[serde(default)]
+    pub hints: Vec<Hint>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct Hint {
+    /// What is so when it goes wrong.
+    #[serde(rename = "if")]
+    when: Done,
+    pub say: String,
+}
+
+impl Step {
+    pub(super) fn hint(&self, seen: &Seen) -> Option<&str> {
+        let fits = |hint: &&Hint| hint.when.missing(seen).is_none();
+        self.hints.iter().find(fits).map(|hint| hint.say.as_str())
+    }
 }
 
 /// What is true once a step is done: everything given must hold.
@@ -87,12 +107,21 @@ pub(super) struct Done {
     tool: Option<String>,
     /// How many points, edges or polygons are selected.
     selected: Option<usize>,
+    /// More than this many are selected.
+    selected_over: Option<usize>,
+    /// The mesh has more polygons than this.
+    polygons_over: Option<usize>,
     /// Where every selected polygon faces.
     facing: Option<Facing>,
     /// The middle of the selected polygons is higher than this, in meters.
     height_over: Option<f64>,
+    height_under: Option<f64>,
     /// The selected polygons cover less than this, in square meters.
     area_under: Option<f64>,
+    /// The falloff that is on, as its button says it, or [`NO_TOOL`].
+    falloff: Option<String>,
+    /// Steps the active mesh's Mesh Stack has, by name, among others.
+    mesh_stack: Option<Vec<String>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -100,6 +129,8 @@ pub(super) struct Done {
 enum Facing {
     Up,
     Down,
+    /// Neither: a wall.
+    Side,
 }
 
 /// What [`Done`] looks at.
@@ -109,10 +140,13 @@ pub(super) struct Seen {
     /// The open tool's command.
     tool: Option<&'static str>,
     selected: usize,
+    polygons: usize,
     /// The least any selected polygon's direction points up, and the most.
     upward: [f64; 2],
     height: f64,
     area: f64,
+    falloff: &'static str,
+    mesh_stack: Vec<String>,
 }
 
 /// How straight up a polygon must face to count as facing up.
@@ -125,13 +159,23 @@ impl Seen {
             mode: scene.selection.mode,
             tool: app.open_tool_command(),
             selected: scene.selection.component_count(),
+            polygons: 0,
             upward: [f64::INFINITY, f64::NEG_INFINITY],
             height: 0.,
             area: 0.,
+            falloff: match app.editor.spatial_falloff {
+                None => NO_TOOL,
+                on => crate::deformers::falloff_panel::falloff_word(on),
+            },
+            mesh_stack: Vec::new(),
         };
-        let Some(mesh) = scene.active().map(|item| &item.mesh) else {
+        let Some(item) = scene.active() else {
             return seen;
         };
+        let steps = item.mesh_stack.iter().flat_map(|stack| &stack.ops);
+        seen.mesh_stack = steps.map(|op| op.kind.label()).collect();
+        let mesh = &item.mesh;
+        seen.polygons = mesh.faces.len();
         let faces = &scene.selection.faces;
         for &face in faces.iter().filter(|f| (**f as usize) < mesh.faces.len()) {
             let face = face as usize;
@@ -164,6 +208,7 @@ impl Done {
                 && match want {
                     Facing::Up => least >= UPRIGHT,
                     Facing::Down => most <= -UPRIGHT,
+                    Facing::Side => least > -UPRIGHT && most < UPRIGHT,
                 }
         };
         let tool = seen.tool.unwrap_or(NO_TOOL);
@@ -184,6 +229,14 @@ impl Done {
                 let n = seen.selected;
                 wrong(n == want, format!("{n} selected, not {want}"))
             }),
+            self.selected_over.and_then(|most| {
+                let n = seen.selected;
+                wrong(n > most, format!("{n} selected, not more than {most}"))
+            }),
+            self.polygons_over.and_then(|most| {
+                let n = seen.polygons;
+                wrong(n > most, format!("{n} polygons, not more than {most}"))
+            }),
             self.facing
                 .and_then(|want| wrong(faces_it(want), format!("nothing selected faces {want:?}"))),
             self.height_over.and_then(|least| {
@@ -193,12 +246,28 @@ impl Done {
                     format!("the selection is {h:.3} m high, not over {least}"),
                 )
             }),
+            self.height_under.and_then(|most| {
+                let h = seen.height;
+                wrong(
+                    h < most,
+                    format!("the selection is {h:.3} m high, not under {most}"),
+                )
+            }),
             self.area_under.and_then(|most| {
                 let a = seen.area;
                 wrong(
                     a < most,
                     format!("the selection covers {a:.3} m², not under {most}"),
                 )
+            }),
+            self.falloff.as_ref().and_then(|want| {
+                let on = seen.falloff;
+                wrong(on == want, format!("the falloff is {on}, not {want}"))
+            }),
+            self.mesh_stack.as_ref().and_then(|want| {
+                let has = &seen.mesh_stack;
+                let lacks = want.iter().find(|step| !has.contains(step))?;
+                Some(format!("the Mesh Stack has {has:?}, no {lacks}"))
             }),
         ];
         checks.into_iter().flatten().next()

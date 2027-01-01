@@ -105,15 +105,19 @@ impl Operandi {
         if detail == Detail::Goal {
             text(ui, &self.words(&lesson.goal), TEXT_SIZE, theme::text());
         }
-        self.lesson_lines(ui, lesson, detail, on.done);
+        self.lesson_lines(ui, lesson, detail, on.step());
         let here = self.in_lesson(on);
+        let hint = on.hint.filter(|_| here && !on.showing() && !on.finished());
+        if let Some(hint) = hint {
+            text(ui, &self.words(hint), TEXT_SIZE, theme::error());
+        }
         if on.finished() {
             ui.add_space(GAP);
             text(ui, &self.words(&lesson.finished), TEXT_SIZE, theme::text());
         } else if !on.note.is_empty() {
             text(ui, on.note, TEXT_SIZE, theme::text());
         }
-        ui.horizontal_wrapped(|ui| {
+        let buttons = ui.horizontal_wrapped(|ui| {
             let mut add = |ui: &mut Ui, name, tip, on: bool, play| {
                 let button = ui.add_enabled(on, Button::new(name)).on_hover_text(tip);
                 record(name, button.rect);
@@ -127,16 +131,24 @@ impl Operandi {
             } else if on.finished() {
                 let tip = "Starts this lesson from the beginning";
                 add(ui, "Do It Again", tip, true, Play::Start(on.lesson));
+            } else if on.showing() {
+                let more = on.more_to_show();
+                let tip = "Goes straight on to showing the next step";
+                add(ui, "Next Step", tip, more, Play::ShowNext);
+                let tip = "Shows all the steps that are left, then undoes them";
+                add(ui, "Show the Rest", tip, more, Play::ShowRest);
             } else {
-                let free = !on.showing();
                 let tip = "Does this step once for you to see, then undoes it";
-                add(ui, "Show Me", tip, free, Play::ShowMe);
+                add(ui, "Show Me", tip, true, Play::ShowMe);
                 let tip = "Does this step for you and goes on to the next";
-                add(ui, "Skip Step", tip, free, Play::Skip);
+                add(ui, "Skip Step", tip, true, Play::Skip);
             }
             let tip = "Closes the practice scene and goes back to yours";
             add(ui, "Stop Lesson", tip, true, Play::Stop);
         });
+        let main = ui.ctx().viewport_id() == egui::ViewportId::ROOT;
+        let own = main && on.showing();
+        self.tips.lessons.controls = own.then_some(buttons.response.rect);
         let note = if here {
             "This is a practice scene. Yours is untouched."
         } else {
