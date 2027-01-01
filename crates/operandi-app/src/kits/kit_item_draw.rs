@@ -14,7 +14,10 @@
 //! never asks (item-space marks follow its world matrix on every paint),
 //! and neither does selecting it (the host recolours). Requests are
 //! queued on the worker without waiting; replies are collected on a later
-//! frame, so painting never waits for a kit. Until the first answer, and
+//! frame, so painting never waits for a kit. While a newer answer is due
+//! the item shows the last one that came, even one the scene has moved on
+//! from: a drag that changes a value every frame is followed a few frames
+//! behind. Until the first answer, and
 //! whenever the kit is off, its worker failed or the answer was refused,
 //! the item keeps its box, so nothing ever disappears.
 //!
@@ -185,11 +188,13 @@ pub(crate) struct Frame<'a> {
 struct Entry {
     kit: String,
     name: String,
-    /// Newest first, at most `KEPT_ANSWERS`.
+    /// Newest or last wanted first, at most `KEPT_ANSWERS`, always with
+    /// the one shown.
     answers: Vec<(DrawKey, Arc<Drawing>)>,
     /// The key the scene wants now.
     wanted: Option<DrawKey>,
-    /// The key whose answer is shown; `None` draws the box.
+    /// The key whose answer is shown: the wanted one's, or the last that
+    /// came while that is due. `None` draws the box.
     shown: Option<DrawKey>,
     refused: Option<(DrawKey, String)>,
     pending: Option<(RequestStamp, DrawKey)>,
@@ -373,8 +378,12 @@ impl ItemDraws {
                 entry.answers.retain(|(answer, _)| *answer != key);
                 entry.answers.insert(0, (key.clone(), drawing));
                 entry.answers.truncate(KEPT_ANSWERS);
-                if current {
+                // A late answer is nearer to the scene than the one shown,
+                // unless that is the wanted one already (after an undo).
+                if current || entry.shown != entry.wanted {
                     entry.shown = Some(key);
+                }
+                if current {
                     entry.refused = None;
                     entry.reported = None;
                 }
@@ -480,7 +489,9 @@ impl ItemDraws {
             entry.kit.clone_from(&kind.kit);
             entry.name.clone_from(&item.name);
             entry.wanted = Some(key.clone());
-            if entry.answers.iter().any(|(answer, _)| *answer == key) {
+            if let Some(at) = entry.answers.iter().position(|(answer, _)| *answer == key) {
+                // First, so an answer still on its way can't push it out.
+                entry.answers[..=at].rotate_right(1);
                 entry.shown = Some(key);
                 entry.refused = None;
                 continue;
