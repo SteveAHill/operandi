@@ -314,3 +314,36 @@ fn the_mesh_stack_step_saves_it() {
     e.scene = persistence::decode(&persistence::encode(&e.scene).unwrap()).unwrap();
     assert_eq!(ok(&e, id), on);
 }
+
+/// What one drag frame costs, with Keep Curve off and on. Run it optimized:
+/// `cargo test --profile qa -p operandi-core --test all keep_curve_speed_probe -- --ignored --nocapture`
+#[test]
+#[ignore = "opt-in timing probe"]
+fn keep_curve_speed_probe() {
+    const FRAMES: u32 = 10;
+    let m = sheet(301, 301, false, |i, j| {
+        let (x, z) = (f64::from(i) / 150. - 1., f64::from(j) / 150. - 1.);
+        DVec3::new(x, (4. - x * x - z * z).sqrt(), z)
+    });
+    for size in [0.1, 0.25, 0.5, 0.75] {
+        let patch = faces(&m, |c| c.x.hypot(c.z) < size);
+        let (runs, inner) = picked(&m, &patch);
+        for keep_curve in [false, true] {
+            let o = RadialAlignOptions {
+                keep_curve,
+                ..FOLLOW
+            };
+            let frame = || radial_align_geometry(&m, &runs, &inner, &o, None).unwrap();
+            frame();
+            let start = std::time::Instant::now();
+            for _ in 0..FRAMES {
+                frame();
+            }
+            let each = start.elapsed() / FRAMES;
+            eprintln!(
+                "{} polygons, keep curve {keep_curve}: {each:?}",
+                patch.len()
+            );
+        }
+    }
+}
