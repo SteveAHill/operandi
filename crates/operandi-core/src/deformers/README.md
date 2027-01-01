@@ -20,6 +20,7 @@ interactive-tool side.
 - `bend_box.rs`: DForm (`operandi.bendBox`, a pilot); `bend_rings.rs`: size and
   twist along it; `deform_box.rs`: the box it works in.
 - `deform_finish.rs`: Jitter, Quantize, Radial and Linear Align, Relax.
+  `radial_align_surface.rs`: Radial Align's Keep Curve.
 - `tweak.rs`: Tweak (key T), grab an element under the pointer without
   selecting it. `tweak_maps.rs`: what it does to normal and morph maps.
 - `poly_haul.rs`, `poly_haul_modes.rs`: Poly Haul and its modes.
