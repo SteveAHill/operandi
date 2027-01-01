@@ -238,6 +238,22 @@ pub fn value_command(
     )
 }
 
+/// `item.channel <key> ?` on a kit material layer: the value
+/// [`value_command`] sets, as text.
+pub fn value_text(scene: &Scene, target: crate::channels::Target, key: &str) -> Option<String> {
+    let crate::channels::Target::Layer(id) = target else {
+        return None;
+    };
+    let data = scene.shader_tree.get(id)?.extras.kit.as_deref()?;
+    data.value_text(key).or_else(|| {
+        let filled = KitItem {
+            values: full_values(data),
+            ..data.clone()
+        };
+        filled.value_text(key)
+    })
+}
+
 /// A kit material's values with its kind's defaults filled in for values
 /// a newer kind added (as the snapshot gives them).
 fn full_values(data: &KitItem) -> Value {
