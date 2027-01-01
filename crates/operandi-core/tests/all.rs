@@ -1451,6 +1451,8 @@ mod push_apart;
 #[cfg(operandi_specs)]
 #[path = "quadruple_clean_spec.rs"]
 mod quadruple_clean_spec;
+#[path = "radial_align_surface.rs"]
+mod radial_align_surface;
 #[path = "ready_to_edit.rs"]
 mod ready_to_edit;
 #[path = "reference_item.rs"]
