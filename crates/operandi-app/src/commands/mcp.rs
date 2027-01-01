@@ -1725,6 +1725,9 @@ mod tests {
     #[cfg(feature = "python")]
     #[test]
     fn python_tool_run_error_leaves_no_active_tool() {
+        let _turn = crate::commands::python_ui_tests::TURN
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         let mut a = app();
         call(&mut a, "primitive_add", json!({"shape": "cube"})).unwrap();
         call(&mut a, "select", json!({"mode": "edge", "edges": [[0, 1]]})).unwrap();
@@ -1763,6 +1766,9 @@ except operandi.CommandError as e:
     #[cfg(feature = "python")]
     #[test]
     fn python_run_distinguishes_unknown_and_app_only_commands() {
+        let _turn = crate::commands::python_ui_tests::TURN
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         let mut a = app();
         let unknown = call(
             &mut a,
