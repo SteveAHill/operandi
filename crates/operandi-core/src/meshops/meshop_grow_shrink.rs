@@ -100,6 +100,64 @@ pub(crate) fn grow_shrink(
     sel
 }
 
+/// Visit each ring once from all seeds together. A skipped ring still
+/// leads to the next one, so visited and selected are separate masks.
+pub(crate) fn grow_pattern(
+    mesh: &Mesh,
+    element: SelElement,
+    edges: &[(u32, u32)],
+    below: &[bool],
+    steps: u32,
+    offset: i32,
+    pattern: &str,
+) -> Vec<bool> {
+    let mut mask: Vec<bool> = pattern
+        .bytes()
+        .filter_map(|b| match b {
+            b'1' | b'T' | b't' => Some(true),
+            b'0' | b'F' | b'f' => Some(false),
+            _ => None,
+        })
+        .collect();
+    if mask.is_empty() {
+        mask.push(true);
+    }
+    let mut phase = i64::from(offset).rem_euclid(mask.len() as i64) as usize;
+    let mut selected = vec![false; below.len()];
+    let mut frontier: Vec<_> = (0..below.len()).filter(|&i| below[i]).collect();
+    if frontier.is_empty() || steps == 0 {
+        return if mask[phase] {
+            below.to_vec()
+        } else {
+            selected
+        };
+    }
+    let near = neighbours(mesh, element, edges);
+    let mut seen = below.to_vec();
+    let mut next = Vec::new();
+    for ring in 0..=steps {
+        for i in frontier.drain(..) {
+            selected[i] = mask[phase];
+            if ring == steps {
+                continue;
+            }
+            for &j in &near[i] {
+                let j = j as usize;
+                if !seen[j] {
+                    seen[j] = true;
+                    next.push(j);
+                }
+            }
+        }
+        if next.is_empty() {
+            break;
+        }
+        std::mem::swap(&mut frontier, &mut next);
+        phase = (phase + 1) % mask.len();
+    }
+    selected
+}
+
 /// Boundary Edges (MSS-112): the outline of the polygons below, in
 /// `element`'s kind. Edges or points below stand for the polygons they
 /// fully cover (MSS-110's "all parts"); the outline then hands over as
