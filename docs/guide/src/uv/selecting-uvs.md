@@ -34,8 +34,9 @@ follows every change to the stack, and what you click in one view is
 selected in the other. It never draws the ghosted mesh.
 
 To change UVs, turn on **Edit Base Mesh** first: edits on a stack's result
-are refused, and the status line says so. The lasso doesn't select there
-yet; click or drag over the polygons instead.
+are refused, and the status line says so. The lasso there selects polygons
+only, in the **Rectangle** style. For edges and points, click or drag over
+them.
 
 ## Points along a UV seam
 

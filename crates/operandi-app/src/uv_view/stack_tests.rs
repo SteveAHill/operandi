@@ -194,18 +194,71 @@ fn a_double_click_selects_the_island_on_the_result() {
     assert_eq!(s.picked().faces.len(), REDUCED, "{}", s.app.status);
 }
 
-/// MSU-Q01: not measured, so the lasso picks nothing and says so.
+impl Stacked {
+    /// A right-button box over the UV corners `a` and `b`.
+    fn lasso(&mut self, a: DVec2, b: DVec2, mods: Modifiers) {
+        let path = [a, b].map(|p| self.view.to_screen(self.r, p));
+        self.app.uv_lasso(self.r, &self.view, &path, mods);
+    }
+}
+
+/// Just outside everything the test grid maps (0 to 1).
+const AROUND: [DVec2; 2] = [DVec2::splat(-0.1), DVec2::splat(1.1)];
+
+fn bounds(corners: &[DVec2]) -> (DVec2, DVec2) {
+    let low = corners.iter().copied().reduce(DVec2::min).unwrap();
+    let high = corners.iter().copied().reduce(DVec2::max).unwrap();
+    (low, high)
+}
+
+/// MSU-24, MSU-25, MSU-26: a box takes the shown step's polygons that are
+/// wholly inside it; Shift adds and Ctrl removes.
 #[test]
-fn the_lasso_waits_on_a_stacks_result() {
+fn a_rectangle_lasso_selects_polygons_on_the_result() {
     let mut s = Stacked::new();
-    let all = [Pos2::new(1., 1.), Pos2::new(599., 599.)];
     s.app.lasso_style = lasso::Style::Rectangle;
-    s.app.uv_lasso(s.r, &s.view, &all, Modifiers::NONE);
-    assert!(s.picked().faces.is_empty());
-    assert_eq!(s.app.status, LASSO_ON_STACK);
+    for (row, count) in [(None, REDUCED), (Some(s.triangulate), TRIANGLES)] {
+        s.pick(row);
+        let polygons = s.data().geometry.polygons.clone();
+        let (low, high) = bounds(&polygons[0].2);
+        let margin = DVec2::splat(1e-3);
+        let inside =
+            |(a, b): (DVec2, DVec2)| a.cmpge(low - margin).all() && b.cmple(high + margin).all();
+        let held = polygons.iter().filter(|p| inside(bounds(&p.2))).count();
+        assert!(held < count, "the small box leaves some out");
+        s.app.run(Command::ClearSelection);
+        s.lasso(low + margin, high - margin, Modifiers::NONE);
+        assert!(s.picked().faces.is_empty(), "partly inside");
+        s.lasso(low - margin, high + margin, Modifiers::NONE);
+        assert_eq!(s.picked().faces.len(), held, "{row:?}");
+        s.lasso(AROUND[0], AROUND[1], Modifiers::SHIFT);
+        assert_eq!(s.picked().faces.len(), count, "Shift adds");
+        s.lasso(low - margin, high + margin, Modifiers::CTRL);
+        assert_eq!(s.picked().faces.len(), count - held, "Ctrl removes");
+    }
+}
+
+/// MSU-Q01: other styles, edges and points aren't measured on a stack's
+/// result, so they pick nothing and say so. The Base Mesh takes them all.
+#[test]
+fn unmeasured_lassos_wait_on_a_stacks_result() {
+    use lasso::Style::{Ellipse, Rectangle};
+    let mut s = Stacked::new();
+    for (style, mode) in [
+        (Ellipse, Mode::Polygon),
+        (Rectangle, Mode::Edge),
+        (Rectangle, Mode::Vertex),
+    ] {
+        s.app.lasso_style = style;
+        s.app.run(Command::Mode(mode));
+        s.app.status.clear();
+        s.lasso(AROUND[0], AROUND[1], Modifiers::NONE);
+        assert_eq!(s.app.uv_selection().component_count(), 0);
+        assert_eq!(s.app.status, LASSO_ON_STACK);
+    }
     s.edit_base(true);
-    s.app.uv_lasso(s.r, &s.view, &all, Modifiers::NONE);
-    assert!(!s.picked().faces.is_empty());
+    s.lasso(AROUND[0], AROUND[1], Modifiers::NONE);
+    assert!(s.app.uv_selection().component_count() > 0);
 }
 
 /// MSU-32, MSU-33: UVs change on the Base Mesh only, and the result follows.

@@ -9,5 +9,6 @@
 - UV view on a Mesh Stack (#3190, MSU-01..33, branch uv-view-mesh-stack).
   `uv_view/uv_shown.rs` gives the UV view its mesh and selection from
   `Editor::active_on_stack`; `stack_select` takes the UV view's selection
-  commands. Tests: `uv_view/stack_tests.rs`. Not hand-checked. The lasso is
-  off on a stack's result until it's measured (MSU-Q01).
+  commands. Tests: `uv_view/stack_tests.rs`. Not hand-checked. On a
+  stack's result the lasso takes polygons in the Rectangle style; other
+  styles, edges and points wait for measuring (MSU-Q01).
