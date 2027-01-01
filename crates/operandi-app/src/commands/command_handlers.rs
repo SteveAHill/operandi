@@ -2409,6 +2409,9 @@ fn retopo_and_polygon_phrases(r: &mut Commands) {
         on_words(r, &["operandi.select.polygonArea"], |a, c| {
             a.select_tool_line(K::PolygonsByArea, c.rest)
         });
+        on_words(r, &["operandi.select.growPattern"], |a, c| {
+            a.select_tool_line(K::GrowPattern, c.rest)
+        });
         on_words(r, &["operandi.select.nonAdjacentVertices"], |a, c| {
             a.select_tool_line(K::NonAdjacentVertices, c.rest)
         });
