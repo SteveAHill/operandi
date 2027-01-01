@@ -59,8 +59,8 @@ use uv_partners::UvMark;
 
 /// What a lasso says on a Mesh Stack's result where it isn't measured
 /// (MSU-Q01, docs/questions/uv-view-mesh-stack.md).
-const LASSO_ON_STACK: &str = "On a Mesh Stack's result the UV view's lasso only selects polygons, \
-     in the Rectangle style; or click or drag over elements";
+const LASSO_ON_STACK: &str = "On a Mesh Stack's result the UV view's lasso works in the Freeform \
+     and Rectangle styles only (Select > Lasso Style)";
 /// Existing UV seam tolerance, in UV units.
 const UV_SEAM_TOLERANCE: f64 = 1e-6;
 /// Overlap tint (spec §4: red).
@@ -1796,9 +1796,11 @@ impl Operandi {
         if !lasso::valid(&region) {
             return;
         }
-        // MSU-24..26 measured polygons with a box. The rest would be a guess.
-        let measured = self.lasso_style == lasso::Style::Rectangle
-            && self.editor.scene.selection.mode == Mode::Polygon;
+        // MSU-24..29a measured these two shapes. The round ones would be a guess.
+        let measured = matches!(
+            self.lasso_style,
+            lasso::Style::Freeform | lasso::Style::Rectangle
+        );
         if !measured && self.editor.active_on_stack().is_some() {
             self.status = LASSO_ON_STACK.into();
             return;

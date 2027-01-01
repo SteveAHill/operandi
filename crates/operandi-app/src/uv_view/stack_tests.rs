@@ -2,6 +2,7 @@
 //! selects on the step the 3D view shows.
 use super::*;
 use operandi_core::mesh_stack_editor::{OpRef, OpRow};
+use std::collections::BTreeSet;
 
 const REDUCE: &str = "poly.reduct.item";
 const TRIANGULATE: &str = "pmodel.triangulate.item";
@@ -200,6 +201,23 @@ impl Stacked {
         let path = [a, b].map(|p| self.view.to_screen(self.r, p));
         self.app.uv_lasso(self.r, &self.view, &path, mods);
     }
+
+    /// How far the square grid reaches in U and V, from 0.
+    fn size(&self) -> f64 {
+        let polygons = &self.data().geometry.polygons;
+        let all: Vec<DVec2> = polygons.iter().flat_map(|p| p.2.clone()).collect();
+        bounds(&all).1.x
+    }
+
+    /// A plain freehand loop through these UVs, let go at the last one.
+    fn draw(&mut self, loop_: &[DVec2]) {
+        let path: Vec<Pos2> = loop_
+            .iter()
+            .map(|&p| self.view.to_screen(self.r, p))
+            .collect();
+        self.app
+            .uv_lasso(self.r, &self.view, &path, Modifiers::NONE);
+    }
 }
 
 /// Just outside everything the test grid maps (0 to 1).
@@ -238,26 +256,91 @@ fn a_rectangle_lasso_selects_polygons_on_the_result() {
     }
 }
 
-/// MSU-Q01: other styles, edges and points aren't measured on a stack's
-/// result, so they pick nothing and say so. The Base Mesh takes them all.
+/// MSU-25..29a: an open freehand loop closes with a straight line and takes
+/// what has every corner inside. Plain replaces, and each mode keeps its own.
 #[test]
-fn unmeasured_lassos_wait_on_a_stacks_result() {
-    use lasso::Style::{Ellipse, Rectangle};
+fn a_freehand_lasso_selects_in_every_mode_on_the_result() {
     let mut s = Stacked::new();
-    for (style, mode) in [
-        (Ellipse, Mode::Polygon),
-        (Rectangle, Mode::Edge),
-        (Rectangle, Mode::Vertex),
-    ] {
+    assert_eq!(s.app.lasso_style, lasso::Style::Freeform, "the default");
+    // Three sides drawn; the fourth, a slant across the grid, closes it.
+    let size = s.size();
+    let (near, far) = (-0.1 * size, 1.23 * size);
+    let (a, b, c) = (
+        DVec2::new(far, near),
+        DVec2::splat(near),
+        DVec2::new(near, far),
+    );
+    let inside = |p: DVec2| p.x + p.y < near + far;
+    for row in [None, Some(s.triangulate)] {
+        s.pick(row);
+        let polygons = s.data().geometry.polygons.clone();
+        let mut faces = Vec::new();
+        let (mut edges, mut points) = (BTreeSet::new(), BTreeSet::new());
+        let (mut all_edges, mut all_points) = (BTreeSet::new(), BTreeSet::new());
+        for (face, v, q) in &polygons {
+            if q.iter().all(|&p| inside(p)) {
+                faces.push(*face);
+            }
+            for i in 0..v.len() {
+                let j = (i + 1) % v.len();
+                let edge = (v[i].min(v[j]), v[i].max(v[j]));
+                all_edges.insert(edge);
+                all_points.insert(v[i]);
+                if inside(q[i]) {
+                    points.insert(v[i]);
+                    if inside(q[j]) {
+                        edges.insert(edge);
+                    }
+                }
+            }
+        }
+        assert!(!faces.is_empty() && faces.len() < polygons.len());
+        assert!(!edges.is_empty() && edges.len() < all_edges.len());
+        assert!(!points.is_empty() && points.len() < all_points.len());
+        for mode in [Mode::Polygon, Mode::Edge, Mode::Vertex] {
+            s.app.run(Command::Mode(mode));
+            s.draw(&[
+                AROUND[0],
+                DVec2::new(1.1, -0.1),
+                AROUND[1],
+                DVec2::new(-0.1, 1.1),
+            ]);
+            s.draw(&[a, b, c]);
+        }
+        for mode in [Mode::Polygon, Mode::Edge, Mode::Vertex] {
+            s.app.run(Command::Mode(mode));
+            let picked = s.picked();
+            match mode {
+                Mode::Polygon => assert_eq!(sorted(&picked.faces), faces, "{row:?}"),
+                Mode::Edge => assert_eq!(sorted(&picked.edges), sorted(&edges), "{row:?}"),
+                _ => assert_eq!(sorted(&picked.vertices), sorted(&points), "{row:?}"),
+            }
+        }
+        s.app.run(Command::Mode(Mode::Polygon));
+    }
+}
+
+fn sorted<'a, T: Copy + Ord + 'a>(ids: impl IntoIterator<Item = &'a T>) -> Vec<T> {
+    let mut ids: Vec<T> = ids.into_iter().copied().collect();
+    ids.sort_unstable();
+    ids
+}
+
+/// MSU-Q01: the round styles aren't measured on a stack's result, so they
+/// pick nothing and say so. The Base Mesh takes them.
+#[test]
+fn round_lassos_wait_on_a_stacks_result() {
+    let mut s = Stacked::new();
+    let grid = (DVec2::ZERO, DVec2::splat(s.size()));
+    for style in [lasso::Style::Circle, lasso::Style::Ellipse] {
         s.app.lasso_style = style;
-        s.app.run(Command::Mode(mode));
         s.app.status.clear();
-        s.lasso(AROUND[0], AROUND[1], Modifiers::NONE);
+        s.lasso(grid.0, grid.1, Modifiers::NONE);
         assert_eq!(s.app.uv_selection().component_count(), 0);
         assert_eq!(s.app.status, LASSO_ON_STACK);
     }
     s.edit_base(true);
-    s.lasso(AROUND[0], AROUND[1], Modifiers::NONE);
+    s.lasso(grid.0, grid.1, Modifiers::NONE);
     assert!(s.app.uv_selection().component_count() > 0);
 }
 
