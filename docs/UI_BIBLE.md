@@ -531,6 +531,13 @@ Version 1, 2026-11-07. Behaviour only. Open questions and exceptions are tracked
   exports. A kit may give each primitive its own colour; without one it
   uses the theme role's colour. A selected item always draws in the
   selection colour. [OP] (Jason 2026-12-22.)
+- **UIC-337** Selected geometry is one orange, #F59E20, in every built-in
+  colour scheme: selected vertices, edges and polygons, in the 3D and UV
+  views, and everything else that draws in the theme's Selection colour.
+  It is part of the brand. It doesn't follow the accent: accent means "on"
+  or "active" in the interface (UIC-01), orange means the thing being
+  shaped. The user can still change Selection and Selection Fill. A new
+  built-in scheme never sets its own. [OP] (Jason 2027-01-01.)
 - **UIC-332** Value strip: a drag in a view shows the values it changes in
   a row at that view's bottom centre, for every tool with number fields
   and for a Mesh Stack step's handles and its falloff's: at most three, by name, with any
@@ -1829,3 +1836,4 @@ UIC-333 · 13 Popovers · Find: one search for commands, items and Shader Tree r
 UIC-334 · 13 Popovers · Tips: a tip at launch, from Help > Tips and as a panel.
 UIC-335 · 9 Property panels · Search field in Properties and Preferences.
 UIC-336 · 7 Viewports · Sculpt HUD: MultiRes, levels, Offset and Step in the 3D view.
+UIC-337 · 7 Viewports · Selected geometry is one orange in every colour scheme.
