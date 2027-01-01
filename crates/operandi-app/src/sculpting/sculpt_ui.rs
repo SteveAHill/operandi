@@ -1650,6 +1650,9 @@ impl Operandi {
                 return input::GestureKind::Blocked;
             }
         }
+        if !self.painting.brush.tips.nozzle_on {
+            stroke.ignore_pressure();
+        }
         let fixed_radius = settings.tip.auto_scale.then_some(radius);
         let mut live = LiveStroke {
             stroke,

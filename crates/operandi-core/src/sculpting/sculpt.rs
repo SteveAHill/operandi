@@ -1060,6 +1060,11 @@ pub struct Stroke {
     /// Move: the pointer's world offset so far.
     grab_delta: DVec3,
     grab_started: bool,
+    /// PPR-05: the pen's pressure doesn't scale strength.
+    ignores_pressure: bool,
+    /// The pressure the inks read for the dab being applied (PPR-06): the
+    /// pen's own, also when it doesn't scale strength.
+    ink_pressure: f64,
     scratch: Vec<u32>,
     /// The last dab's centre: each dab's motion (Smudge, Scar, Tangent
     /// Pinch) is the step from it.
@@ -1961,6 +1966,8 @@ impl Stroke {
             press_plane: None,
             emboss_press: 0.,
             paint: None,
+            ignores_pressure: false,
+            ink_pressure: 1.,
             dabs: 0,
             move_seconds: SPIN_FIRST_MOVE,
         }))
@@ -1970,6 +1977,26 @@ impl Stroke {
     /// Painting builds: the stroke's tips, inks and mask (PNT-243..260).
     pub fn set_paint(&mut self, paint: std::sync::Arc<crate::paint_sculpt::SculptPaint>) {
         self.paint = Some(paint);
+    }
+
+    /// PPR-01, PPR-05: without the Tablet Nozzle a light pen sculpts as
+    /// strongly as the mouse. Call before `press`. Inks and Low Pressure
+    /// still read the pen (PPR-06), and the Vertex Map Tools still follow
+    /// it (PPR-07).
+    pub fn ignore_pressure(&mut self) {
+        self.ignores_pressure = true;
+    }
+
+    /// `dab` with the pressure that scales its strength.
+    fn strength_dab(&self, dab: Dab) -> Dab {
+        if self.ignores_pressure && !self.acting.is_vertex_map() {
+            Dab {
+                pressure: 1.,
+                ..dab
+            }
+        } else {
+            dab
+        }
     }
 
     /// The tip a dab measures with: a painting tip replaces the profile.
@@ -1988,6 +2015,10 @@ impl Stroke {
         if let Some(p) = &self.paint {
             let t = &self.targets[i];
             let index = self.dabs;
+            let dab = &Dab {
+                pressure: self.ink_pressure,
+                ..*dab
+            };
             return touches
                 .into_iter()
                 .filter_map(|mut touch| {
@@ -2113,9 +2144,10 @@ impl Stroke {
         if self.mouse_down.is_none() {
             self.mouse_down = Some(dab.normal);
         }
+        self.ink_pressure = dab.pressure;
         if self.is_grab() {
             if !self.grab_started {
-                self.capture(&dab);
+                self.capture(&self.strength_dab(dab));
             }
             return;
         }
@@ -2132,9 +2164,10 @@ impl Stroke {
             && dab.pressure < LOW_PRESSURE;
         let (acting, dab) = if low {
             let pressure = (dab.pressure / LOW_PRESSURE).clamp(0., 1.);
+            self.ink_pressure = pressure;
             (SculptBrush::Smooth, Dab { pressure, ..dab })
         } else {
-            (self.acting, dab)
+            (self.acting, self.strength_dab(dab))
         };
         let symmetry = self.setup.symmetry;
         for i in 0..self.targets.len() {

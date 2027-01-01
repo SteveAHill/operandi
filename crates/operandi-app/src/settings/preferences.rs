@@ -146,8 +146,8 @@ pub struct InputPreferences {
     /// What the pen's eraser end does in a sculpt stroke.
     #[serde(default)]
     pub pen_eraser_action: crate::tablet::EraserAction,
-    /// SC-45: pressure also sets the brush size (strength always follows
-    /// it). Off by default.
+    /// SC-45: pressure also sets the brush size. Off by default. Strength
+    /// follows pressure only with the Tablet Nozzle on (PPR-05).
     #[serde(default)]
     pub pen_pressure_size: bool,
     /// MN-02.8: hold a tool's key to use it briefly (key toggles). On by
@@ -671,7 +671,7 @@ impl crate::Operandi {
                 "Pressure Sets Brush Size",
                 &mut self.input_preferences.pen_pressure_size,
                 false,
-                "Sculpt brushes get smaller as you press lighter. Pressure always sets strength",
+                "Sculpt brushes get smaller as you press lighter. To make pressure set strength, turn on the Tablet Nozzle",
             );
         });
         let navigation = self.input_preferences.navigation;

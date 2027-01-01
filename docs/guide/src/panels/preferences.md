@@ -209,6 +209,8 @@ Cutoff**.
 
 On the **Input** page, the **Pen Tablet** section sets the **Pressure
 Curve**, the **Eraser End** and whether **Pressure Sets Brush Size**.
+Pressure sets a brush's strength only while
+[the Tablet Nozzle is on](../sculpting/basics.md#use-a-pen-tablet).
 
 Pen pressure works on macOS and Windows, and on Linux in an X11 session.
 On Windows the tablet driver's Windows Ink setting must be on. In a Linux

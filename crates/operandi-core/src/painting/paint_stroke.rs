@@ -762,6 +762,9 @@ pub struct PaintStroke {
     pub inks: crate::paint_inks::InkRun,
     /// The current dab's pen pressure (Parametric Ink).
     pressure: f64,
+    /// What the inks read as the pen's pressure when it differs from the
+    /// strength the next dabs are given (PPR-06: no Tablet Nozzle).
+    pub ink_pressure: Option<f64>,
     /// Background 3D (PNT-200): only surface within this world distance of
     /// this point takes the dab.
     pub near: Option<(DVec3, f64)>,
@@ -905,6 +908,7 @@ impl PaintStroke {
             travel: 0.,
             inks: Default::default(),
             pressure: 1.,
+            ink_pressure: None,
             near: None,
             uv: None,
             uv_texel: HashMap::new(),
@@ -964,6 +968,7 @@ impl PaintStroke {
             travel: 0.,
             inks: Default::default(),
             pressure: 1.,
+            ink_pressure: None,
             near: None,
             uv: Some(setup.uv),
             uv_texel: HashMap::new(),
@@ -1108,7 +1113,7 @@ impl PaintStroke {
             return;
         }
         let strength = (self.settings.density * share * pressure.clamp(0., 1.) * fade) as f32;
-        self.pressure = pressure.clamp(0., 1.);
+        self.pressure = self.ink_pressure.unwrap_or(pressure).clamp(0., 1.);
         if let Some(last) = self.last_center
             && radius > 0.
         {

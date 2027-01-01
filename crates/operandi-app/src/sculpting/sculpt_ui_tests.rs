@@ -677,35 +677,150 @@ fn push_z_with(pressure: impl Fn(f32) -> f32, tool: crate::tablet::PenTool) -> (
     (mid(&a).z, a.editor.history.undo[0].label.clone())
 }
 
-#[test]
-fn pen_pressure_scales_strength_and_full_pressure_matches_the_mouse() {
-    use crate::tablet::PenTool;
+/// A diagonal drag at (0.5, 0) with `b`, by the mouse or by a pen with the
+/// given pressure; every point after it. `setup` runs before the stroke.
+fn pen_points(
+    b: SculptBrush,
+    pen: Option<fn(f32) -> f32>,
+    setup: impl Fn(&mut Operandi),
+) -> Vec<DVec3> {
     let (mut a, ctx) = app();
-    brush(&mut a, SculptBrush::Push, 60.);
-    let c = centre(&a);
-    stroke(
-        &mut a,
-        &ctx,
-        c - vec2(30., 0.),
-        vec2(60., 0.),
-        6,
-        Modifiers::NONE,
-    );
-    let mouse = mid(&a).z;
-    let (full, _) = push_z_with(|_| 1., PenTool::Tip);
-    assert!(
-        (full - mouse).abs() < 1e-12,
-        "pen at full {full} vs mouse {mouse}"
-    );
-    let (light, label) = push_z_with(|_| 0.3, PenTool::Tip);
-    assert_eq!(label, "Push Stroke");
-    assert!(
-        light > 0. && light < mouse * 0.6,
-        "light {light} vs {mouse}"
-    );
-    // Pressure rising along the stroke lands between the two.
-    let (ramp, _) = push_z_with(|t| 0.3 + 0.7 * t, PenTool::Tip);
+    brush(&mut a, b, 60.);
+    setup(&mut a);
+    let from = a
+        .camera
+        .project(DVec3::new(0.5, 0., 0.), a.viewport_rect)
+        .unwrap()
+        .0;
+    let by = vec2(40., 20.);
+    match pen {
+        Some(pressure) => {
+            let tip = crate::tablet::PenTool::Tip;
+            pen_stroke(&mut a, &ctx, from, by, 6, pressure, tip);
+        }
+        None => {
+            // The platform layer's mouse sample: without it the stroke
+            // would read the last pen's pressure.
+            crate::tablet::record(crate::tablet::Raw::Mouse {
+                phase: crate::tablet::Phase::Down,
+                timestamp: 0.,
+                pos: Some([from.x, from.y]),
+            });
+            stroke(&mut a, &ctx, from, by, 6, Modifiers::NONE);
+        }
+    }
+    a.editor.scene.active().unwrap().mesh.vertices.to_vec()
+}
+
+/// The furthest any point of `a` is from the same point of `b`.
+fn furthest_apart(a: &[DVec3], b: &[DVec3]) -> f64 {
+    assert_eq!(a.len(), b.len());
+    a.iter()
+        .zip(b)
+        .map(|(p, q)| p.distance(*q))
+        .fold(0., f64::max)
+}
+
+fn nozzle_on(a: &mut Operandi) {
+    a.execute("operandi.paint.nozzle");
+    assert!(a.painting.brush.tips.nozzle_on);
+}
+
+/// #3184, PPR-02, PPR-05: without the Tablet Nozzle a light pen sculpts as
+/// the mouse does, on both sides with Symmetry on.
+#[test]
+fn brushes_ignore_pen_pressure_without_the_nozzle() {
+    let flat: Vec<DVec3> = grid().vertices.to_vec();
+    for b in [
+        SculptBrush::Move,
+        SculptBrush::Emboss,
+        SculptBrush::Push,
+        SculptBrush::Clay,
+    ] {
+        for symmetry in [operandi_core::Symmetry::OFF, operandi_core::Symmetry::x()] {
+            let setup = |a: &mut Operandi| {
+                a.run(Command::Symmetry(symmetry));
+            };
+            let mouse = pen_points(b, None, setup);
+            assert!(furthest_apart(&mouse, &flat) > 0.01, "{b:?} moves points");
+            let pens: [fn(f32) -> f32; 2] = [|_| 0.05, |t| 0.05 + 0.95 * t];
+            for pen in pens {
+                let apart = furthest_apart(&pen_points(b, Some(pen), setup), &mouse);
+                assert!(apart < 1e-12, "{b:?} {symmetry:?}: {apart} from the mouse");
+            }
+        }
+    }
+}
+
+/// PPR-02: Emboss's small raise at the press ignores pressure too.
+#[test]
+fn emboss_press_raise_ignores_pen_pressure_without_the_nozzle() {
+    let click = |pen: bool| {
+        let (mut a, ctx) = app();
+        brush(&mut a, SculptBrush::Emboss, 60.);
+        let c = centre(&a);
+        if pen {
+            let tip = crate::tablet::PenTool::Tip;
+            pen_stroke(&mut a, &ctx, c, Vec2::ZERO, 1, |_| 0.05, tip);
+        } else {
+            stroke(&mut a, &ctx, c, Vec2::ZERO, 1, Modifiers::NONE);
+        }
+        mid(&a).z
+    };
+    let mouse = click(false);
+    assert!(mouse > 0., "{mouse}");
+    assert!((click(true) - mouse).abs() < 1e-12);
+}
+
+/// PPR-05: with the Nozzle on at its starting values, pressure sets Push's
+/// strength all along the stroke, and full pressure is the mouse.
+#[test]
+fn pressure_scales_push_with_the_nozzle() {
+    let flat: Vec<DVec3> = grid().vertices.to_vec();
+    let height = |pen: Option<fn(f32) -> f32>| {
+        furthest_apart(&pen_points(SculptBrush::Push, pen, nozzle_on), &flat)
+    };
+    let (mouse, full) = (height(None), height(Some(|_| 1.)));
+    assert!((full - mouse).abs() < 1e-12, "pen {full}, mouse {mouse}");
+    let light = height(Some(|_| 0.3));
+    assert!(light > 0. && light < mouse * 0.6, "{light} vs {mouse}");
+    let ramp = height(Some(|t| 0.3 + 0.7 * t));
     assert!(ramp > light && ramp < full, "{light} < {ramp} < {full}");
+}
+
+/// PPR-03: with the Nozzle on at its starting values, the strength at the
+/// press holds for the whole stroke, as before.
+#[test]
+fn move_and_emboss_keep_the_press_strength_with_the_nozzle() {
+    let flat: Vec<DVec3> = grid().vertices.to_vec();
+    for b in [SculptBrush::Move, SculptBrush::Emboss] {
+        let mouse = pen_points(b, None, nozzle_on);
+        let pen = pen_points(b, Some(|t| 0.25 + 0.75 * t), nozzle_on);
+        let quarter: Vec<DVec3> = flat
+            .iter()
+            .zip(&mouse)
+            .map(|(f, m)| *f + (*m - *f) * 0.25)
+            .collect();
+        let apart = furthest_apart(&pen, &quarter);
+        assert!(apart < 1e-9, "{b:?}: {apart} from a quarter of the mouse's");
+    }
+}
+
+/// PPR-06: a Parametric Ink set to Pressure still reads the pen without the
+/// Nozzle.
+#[test]
+fn a_pressure_ink_still_lightens_strokes_without_the_nozzle() {
+    let ink = |a: &mut Operandi| {
+        a.execute("operandi.paint.ink kind:parametric");
+        a.execute("operandi.paint.inkSet kind:parametric parameter:Pressure useAsMask:true");
+        assert!(!a.painting.brush.tips.nozzle_on);
+    };
+    let flat: Vec<DVec3> = grid().vertices.to_vec();
+    for b in [SculptBrush::Move, SculptBrush::Push] {
+        let mouse = furthest_apart(&pen_points(b, None, ink), &flat);
+        let light = furthest_apart(&pen_points(b, Some(|_| 0.3), ink), &flat);
+        assert!(light < mouse * 0.6, "{b:?}: light {light} vs {mouse}");
+    }
 }
 
 #[test]

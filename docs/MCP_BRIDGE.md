@@ -296,8 +296,9 @@ last released (one point is a click), one point per frame. `button` is
 `left` (default), `right` or `middle`; `modifiers` lists keys held for the
 whole stroke (`shift`, `ctrl`, `alt`, `cmd`; `cmd` is Command on macOS).
 `pressure` (0-1, one number or one per point) sends the points as a pen's,
-recorded as tablet samples, so the Tablet Nozzle and sculpt brushes read
-it; without it they are a mouse's, full pressure. `viewport` (index) picks
+recorded as tablet samples; it changes a brush's strength only with the
+Tablet Nozzle on (`operandi.paint.nozzle`). Without it they are a mouse's,
+full pressure. `viewport` (index) picks
 the view and makes it active. One stroke runs at a time.
 
 A painting session:

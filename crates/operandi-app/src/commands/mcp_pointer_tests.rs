@@ -174,10 +174,10 @@ fn pointer_stroke_paints_one_undo_step_and_answers_after_the_release() {
     assert!(brightest(&a) > 0.9, "redone");
 }
 
-#[test]
-fn pen_pressure_lightens_a_light_tap() {
-    let mut peak = Vec::new();
-    for pressure in [0.25, 1.] {
+/// How bright one Paintbrush tap at 0.25 and at full pressure paints, after
+/// the extra command `lines`.
+fn light_and_full_tap(lines: &[&str]) -> [f32; 2] {
+    [0.25, 1.].map(|pressure| {
         let (mut a, ctx) = sphere();
         call(
             &mut a,
@@ -191,6 +191,9 @@ fn pen_pressure_lightens_a_light_tap() {
             json!({"line": "operandi.paint.paintbrush"}),
         )
         .unwrap();
+        for line in lines {
+            call(&mut a, "app_command", json!({"line": line})).unwrap();
+        }
         // One tap: a drag at low pressure builds up like a low Density
         // (PBF-01).
         let points = across(&a, 1);
@@ -201,12 +204,25 @@ fn pen_pressure_lightens_a_light_tap() {
             json!({"points": points, "pressure": pressure}),
         )
         .unwrap();
-        peak.push(brightest(&a));
+        brightest(&a)
+    })
+}
+
+/// PPR-05, PPR-06: a light pen paints fainter with the Tablet Nozzle on, or
+/// through a Parametric Ink set to Pressure, and like the mouse otherwise.
+#[test]
+fn pen_pressure_lightens_a_light_tap_only_with_the_nozzle_or_a_pressure_ink() {
+    let [light, full] = light_and_full_tap(&[]);
+    assert!((light - full).abs() < 1e-6, "no nozzle: {light} vs {full}");
+    let nozzle = light_and_full_tap(&["operandi.paint.nozzle"]);
+    assert!((nozzle[1] - full).abs() < 1e-6, "{nozzle:?} vs {full}");
+    let ink = light_and_full_tap(&[
+        "operandi.paint.ink kind:parametric",
+        "operandi.paint.inkSet kind:parametric parameter:Pressure useAsMask:true",
+    ]);
+    for (what, [light, full]) in [("nozzle", nozzle), ("ink", ink)] {
+        assert!(light < full - 0.2, "{what}: {light} vs {full}");
     }
-    assert!(
-        peak[0] < peak[1] - 0.2,
-        "a light press paints fainter: {peak:?}"
-    );
     // Later mouse strokes are full pressure again (recorded as a mouse).
     assert_eq!(crate::tablet::pressure_at([1., 1.]), 1.);
 }

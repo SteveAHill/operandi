@@ -5183,8 +5183,9 @@ reading). The `delete` line still has to reach
 - **PTQ-04 Pressure Sets Brush Size.** Lives in Preferences > Input > Pen
   Tablet with the curve and the eraser (not in the Sculpt tab), off by
   default. Size = brush size × pressure, never under 5 %; dab spacing
-  shrinks with it so small dabs still join [provisional]. Strength follows
-  pressure either way (SC-45).
+  shrinks with it so small dabs still join [provisional]. Strength
+  follows pressure only with the Tablet Nozzle on (PPR-05,
+  docs/questions/pen-pressure.md).
 - **PTQ-05 Low Pressure greyed.** The Smooth Mode entry greys until a pen
   has come near the tablet (a proximity event or any tablet point) in this
   session, not until "a tablet is attached": macOS has no event for an

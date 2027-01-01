@@ -56,6 +56,14 @@ The two Pinch brushes share a button. Right-click it to pick one.
 
 Turn on [Symmetry](../interface/symmetry.md) before you start a stroke.
 
+## Use a pen tablet
+
+A pen sculpts like the mouse: pressing lighter or harder doesn't change the
+strength. To make pressure set the strength, turn on **Tablet Nozzle** in
+**Texture > Paint Tools**. It works for the sculpt brushes and the paint brushes, and its
+settings are in Tool Properties. **Move** and **Emboss** use the pressure from the
+moment you touch down for the whole stroke.
+
 ## Keep an area as it is
 
 1. Scroll down the **Sculpt Tools** tab to **Mask**.
