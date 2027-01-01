@@ -262,7 +262,9 @@ with `draw_time`, and its inputs, with `draw_inputs`). Moving or selecting the i
 undoing back to an earlier value never calls the kit again: the last
 two answers are kept. Hidden items aren't asked until they show. The
 call runs in the worker, never while the view paints; until the first
-answer arrives, the item shows its box.
+answer arrives, the item shows its box. After that it keeps the last
+drawing that came until a newer one is there, so a fast drag is followed
+a few frames behind.
 
 **When something is wrong**, the item draws its dashed box, as it does
 without the kit, and the status line says why once:
