@@ -215,6 +215,43 @@ fn a_loop_round_a_tube_stays_on_it() {
         inner.iter().any(|&v| height(&r, v) > 0.2),
         "it keeps its length"
     );
+    // It is even already, so its inside has nowhere to slip to.
+    let moved = |&v: &u32| r.vertices[v as usize].distance(m.vertices[v as usize]);
+    assert!(inner.iter().map(moved).all(|d| d < 1e-9));
+}
+
+/// A curve on its own has no surface: Keep Curve leaves the flat circle.
+#[test]
+fn a_curve_on_its_own_has_no_surface_to_keep() {
+    let mut m = tube();
+    let first = m.vertices.len() as u32;
+    let corners = [(1., 1.), (-2., 1.), (-1., -1.), (1., -2.)];
+    (m.vertices).extend(corners.map(|(x, z)| DVec3::new(x, 5., z)));
+    let points: Vec<u32> = (first..first + 4).collect();
+    let mut faces = m.faces.to_vec();
+    faces.push(Face {
+        vertices: points.clone(),
+        ..faces[0].clone()
+    });
+    m.faces = faces.into();
+    (m.attributes.representations).resize(m.faces.len(), PolygonRepresentation::Face);
+    *m.attributes.representations.last_mut().unwrap() = PolygonRepresentation::Polyline {
+        closed: true,
+        curve: CurveKind::Line,
+    };
+    let runs = [Run {
+        points,
+        closed: true,
+    }];
+    let flat = RadialAlignOptions {
+        keep_curve: false,
+        ..FOLLOW
+    };
+    let circle = |o| radial_align_geometry(&m, &runs, &[], o, None).unwrap();
+    assert_ne!(circle(&flat).vertices, m.vertices);
+    for (a, b) in circle(&FOLLOW).vertices.iter().zip(&circle(&flat).vertices) {
+        assert!(a.distance(*b) < 1e-9);
+    }
 }
 
 /// Weight and falloff slide the points along the surface, not through it.

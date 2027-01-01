@@ -56,6 +56,7 @@ has nothing to do and shows in grey.
   straight.
 - A loop that goes round a tube slides along the tube and can't change its
   thickness. Leave **Keep Curve** off to make such a loop round.
+- A curve on its own has no surface to follow, so it becomes round as usual.
 - In a UV view it is grey: a UV map is flat already.
 - With subdivision on, it follows the control mesh, not the smoothed surface.
 

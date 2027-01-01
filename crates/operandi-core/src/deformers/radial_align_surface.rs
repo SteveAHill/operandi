@@ -11,10 +11,12 @@
 use super::deform_finish::{MovedLead, RadialAlignOptions, Run, SharedRadius};
 use super::deform_finish::{radial_targets, run_normal};
 use crate::Mesh;
-use crate::background_constraint::closest_on_triangle;
-use crate::fxhash::{FxHashMap, FxHashSet};
+use crate::background_constraint::Background;
+use crate::topology_cache::{PointFaces, SideMates};
 use glam::{DVec2, DVec3};
+use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 
 /// Polygons that meet at more than this are a corner, not a curve. 8-sided
 /// cylinders (45°) are still round; 6-sided ones keep their flats.
@@ -39,6 +41,14 @@ const IN_LINE: f64 = 1e-12;
 /// An inner point this far (as a part of the reach) from where the drill
 /// meets the surface is under an overhang.
 const OVERHANG: f64 = 1e-6;
+/// Points one thread works on at a time; fewer than this aren't worth
+/// handing out.
+const SHARE: usize = 256;
+/// How many smoothing passes points slide level before they are laid on the
+/// surface again: finding the nearest place is the slow part.
+const SLIDE_PASSES: u32 = 10;
+/// No place in a list.
+const NONE: u32 = u32::MAX;
 /// Slack at triangle edges, so a line along a shared edge isn't lost.
 const EDGE_SLACK: f64 = 1e-9;
 
@@ -69,10 +79,10 @@ struct Triangle {
     normals: [DVec3; 3],
     /// Its corners seen along the frame.
     flat: [DVec2; 3],
-    middle: DVec3,
-    size: f64,
     /// Which sides (0-1, 1-2, 2-0) are the mesh's open border.
     open: [bool; 3],
+    /// Which corners are on the open border.
+    rim: [bool; 3],
 }
 
 /// Triangles filed by where they lie in the frame, so a point only looks at
@@ -81,7 +91,9 @@ struct Grid {
     low: DVec2,
     cell: DVec2,
     side: usize,
-    cells: Vec<Vec<u32>>,
+    /// Where each cell's triangles start in `filed`, and the end.
+    starts: Vec<u32>,
+    filed: Vec<u32>,
 }
 impl Grid {
     /// More cells than this only cost memory.
@@ -96,15 +108,28 @@ impl Grid {
             low,
             cell: ((high - low) / side as f64).max(DVec2::splat(f64::MIN_POSITIVE)),
             side,
-            cells: vec![Vec::new(); side * side],
+            starts: vec![0; side * side + 1],
+            filed: Vec::new(),
         };
-        for (i, t) in triangles.iter().enumerate() {
+        let cells = |grid: &Self, t: &Triangle| {
             let (x0, y0) = grid.at(t.flat[0].min(t.flat[1]).min(t.flat[2]));
             let (x1, y1) = grid.at(t.flat[0].max(t.flat[1]).max(t.flat[2]));
-            for y in y0..=y1 {
-                for x in x0..=x1 {
-                    grid.cells[y * side + x].push(i as u32);
-                }
+            (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| y * side + x))
+        };
+        for t in triangles {
+            for c in cells(&grid, t) {
+                grid.starts[c + 1] += 1;
+            }
+        }
+        for c in 0..side * side {
+            grid.starts[c + 1] += grid.starts[c];
+        }
+        let mut next = grid.starts.clone();
+        grid.filed = vec![0; grid.starts[side * side] as usize];
+        for (i, t) in triangles.iter().enumerate() {
+            for c in cells(&grid, t) {
+                grid.filed[next[c] as usize] = i as u32;
+                next[c] += 1;
             }
         }
         grid
@@ -116,7 +141,8 @@ impl Grid {
     }
     fn under(&self, p: DVec2) -> &[u32] {
         let (x, y) = self.at(p);
-        &self.cells[y * self.side + x]
+        let c = y * self.side + x;
+        &self.filed[self.starts[c] as usize..self.starts[c + 1] as usize]
     }
 }
 
@@ -129,37 +155,80 @@ struct Surface {
     reach: f64,
     triangles: Vec<Triangle>,
     grid: Grid,
+    /// The triangles sorted for `nearest`, made when it's first needed.
+    tree: OnceLock<Background>,
 }
 
-/// Polygon normals (unit) and areas, worked out when first asked for.
+/// Normals (unit) and areas of some polygons and of all the ones that
+/// touch them.
 struct Normals<'a> {
     mesh: &'a Mesh,
-    known: FxHashMap<u32, (DVec3, f64)>,
+    /// Each polygon's place in `known`.
+    place: Vec<u32>,
+    known: Vec<(DVec3, f64)>,
+    /// Each one's angles at its corners, and where they start in the list.
+    angles: Vec<f64>,
+    starts: Vec<u32>,
 }
-impl Normals<'_> {
-    fn of(&mut self, f: u32) -> (DVec3, f64) {
-        *self.known.entry(f).or_insert_with(|| {
-            let mesh = self.mesh;
-            if mesh.is_polyline(f as usize) {
-                return (DVec3::ZERO, 0.);
+impl<'a> Normals<'a> {
+    fn new(mesh: &'a Mesh, faces: &[u32]) -> Self {
+        let around = mesh.point_faces();
+        let mut place = vec![NONE; mesh.faces.len()];
+        let mut listed = Vec::new();
+        for &f in faces {
+            for &v in &mesh.faces[f as usize].vertices {
+                for &g in around.of(v) {
+                    if place[g as usize] == NONE {
+                        place[g as usize] = listed.len() as u32;
+                        listed.push(g);
+                    }
+                }
             }
-            let ring = &mesh.faces[f as usize].vertices;
-            let sum = crate::geometry::polygon_maths::cross_sum_indexed(&mesh.vertices, ring);
-            (sum.normalize_or_zero(), sum.length())
-        })
+        }
+        let listed = || listed.par_iter().with_min_len(SHARE);
+        let known = listed().map(|&f| face_normal(mesh, f)).collect();
+        let angles = (listed())
+            .flat_map_iter(|&f| {
+                let n = mesh.faces[f as usize].vertices.len();
+                (0..n).map(move |i| corner_angle(mesh, f, i))
+            })
+            .collect();
+        let starts = (listed().map(|&f| mesh.faces[f as usize].vertices.len() as u32))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .scan(0, |next, n| Some(std::mem::replace(next, *next + n)))
+            .collect();
+        Self {
+            mesh,
+            place,
+            known,
+            angles,
+            starts,
+        }
+    }
+    /// None and no area for a curve on its own, away from the polygons.
+    fn of(&self, f: u32) -> (DVec3, f64) {
+        (self.known.get(self.place[f as usize] as usize))
+            .copied()
+            .unwrap_or_default()
     }
 
+    fn angle(&self, f: u32, point: u32) -> f64 {
+        let ring = &self.mesh.faces[f as usize].vertices;
+        let start = self.starts[self.place[f as usize] as usize] as usize;
+        (ring.iter().position(|&v| v == point)).map_or(0., |i| self.angles[start + i])
+    }
     /// The surface's direction at polygon `f`'s corner on `point`: the
     /// polygons around it that aren't across a corner of the shape, by area
     /// and angle, so a thin bevel doesn't tip the flat beside it.
-    fn corner(&mut self, f: u32, point: u32, around: &[u32]) -> DVec3 {
+    fn corner(&self, f: u32, point: u32, around: &[u32]) -> DVec3 {
         let (own, _) = self.of(f);
         let limit = CREASE_DEGREES.to_radians().cos();
         let mut sum = DVec3::ZERO;
         for &g in around {
             let (n, area) = self.of(g);
             if n.dot(own) >= limit {
-                sum += n * area * corner_angle(self.mesh, g, point);
+                sum += n * area * self.angle(g, point);
             }
         }
         let n = sum.normalize_or_zero();
@@ -167,12 +236,18 @@ impl Normals<'_> {
     }
 }
 
-fn corner_angle(mesh: &Mesh, f: u32, point: u32) -> f64 {
+fn face_normal(mesh: &Mesh, f: u32) -> (DVec3, f64) {
+    if mesh.is_polyline(f as usize) {
+        return (DVec3::ZERO, 0.);
+    }
+    let ring = &mesh.faces[f as usize].vertices;
+    let sum = crate::geometry::polygon_maths::cross_sum_indexed(&mesh.vertices, ring);
+    (sum.normalize_or_zero(), sum.length())
+}
+
+fn corner_angle(mesh: &Mesh, f: u32, i: usize) -> f64 {
     let ring = &mesh.faces[f as usize].vertices;
     let n = ring.len();
-    let Some(i) = ring.iter().position(|&v| v == point) else {
-        return 0.;
-    };
     let at = |i: usize| mesh.vertices[ring[i % n] as usize];
     let (a, b) = (at(i + 1) - at(i), at(i + n - 1) - at(i));
     a.cross(b).length().atan2(a.dot(b))
@@ -191,11 +266,12 @@ fn nearby_faces(mesh: &Mesh, points: &[u32], middle: DVec3, reach: f64) -> Vec<u
             .fold(0., f64::max);
         c.distance(middle) <= reach + size
     };
-    let mut seen: FxHashSet<u32> = FxHashSet::default();
+    let mut seen = vec![false; mesh.faces.len()];
+    let mut first = |f: u32| !std::mem::replace(&mut seen[f as usize], true);
     let mut found: Vec<u32> = (points.iter())
         .flat_map(|&v| around.of(v))
         .copied()
-        .filter(|&f| !mesh.is_polyline(f as usize) && seen.insert(f))
+        .filter(|&f| !mesh.is_polyline(f as usize) && first(f))
         .collect();
     let mut next = 0;
     while next < found.len() {
@@ -204,14 +280,59 @@ fn nearby_faces(mesh: &Mesh, points: &[u32], middle: DVec3, reach: f64) -> Vec<u
         for side in 0..mesh.faces[f].vertices.len() {
             if let Some((g, _)) = mates.of(f, side) {
                 let g = g as u32;
-                if !seen.contains(&g) && near(g) {
-                    seen.insert(g);
+                if !seen[g as usize] && near(g) {
+                    seen[g as usize] = true;
                     found.push(g);
                 }
             }
         }
     }
     found
+}
+
+/// Polygon `f` as triangles of the surface. Empty when it is too broken to
+/// split: it has no surface to follow.
+fn face_triangles(
+    mesh: &Mesh,
+    f: u32,
+    frame: &Frame,
+    normals: &Normals,
+    around: &PointFaces,
+    mates: &SideMates,
+) -> Vec<Triangle> {
+    let ring = &mesh.faces[f as usize].vertices;
+    let n = ring.len();
+    let corners: Vec<DVec3> = (ring.iter())
+        .map(|&v| normals.corner(f, v, around.of(v)))
+        .collect();
+    let open = |a: usize, b: usize| {
+        ((a + 1) % n == b && mates.of(f as usize, a).is_none())
+            || ((b + 1) % n == a && mates.of(f as usize, b).is_none())
+    };
+    let on_rim = |v: u32, g: u32| {
+        let ring = &mesh.faces[g as usize].vertices;
+        let n = ring.len();
+        !mesh.is_polyline(g as usize)
+            && (ring.iter().position(|&u| u == v)).is_some_and(|i| {
+                mates.of(g as usize, i).is_none() || mates.of(g as usize, (i + n - 1) % n).is_none()
+            })
+    };
+    let rim: Vec<bool> = (ring.iter())
+        .map(|&v| around.of(v).iter().any(|&g| on_rim(v, g)))
+        .collect();
+    (mesh.surface_triangles(f as usize).unwrap_or_default())
+        .into_iter()
+        .map(|t| (t, t.map(|i| mesh.vertices[ring[i] as usize])))
+        // One without any area has no inside to be on.
+        .filter(|(_, [a, b, c])| (b - a).cross(c - a).length_squared() > 0.)
+        .map(|(t, points)| Triangle {
+            points,
+            normals: t.map(|i| corners[i]),
+            flat: points.map(|p| frame.flat(p)),
+            open: [open(t[0], t[1]), open(t[1], t[2]), open(t[2], t[0])],
+            rim: t.map(|i| rim[i]),
+        })
+        .collect()
 }
 
 impl Surface {
@@ -226,11 +347,9 @@ impl Surface {
             .map(|p| p.distance(origin))
             .fold(0., f64::max)
             * REACH;
-        let mut normals = Normals {
-            mesh,
-            known: FxHashMap::default(),
-        };
-        let (out, wraps) = facing(mesh, run, run_normal(&pos), &mut normals);
+        let faces = nearby_faces(mesh, &run.points, origin, reach);
+        let normals = Normals::new(mesh, &faces);
+        let (out, wraps) = facing(mesh, run, run_normal(&pos), &normals);
         let u = out.any_orthonormal_vector();
         let frame = Frame {
             origin,
@@ -238,42 +357,21 @@ impl Surface {
             v: out.cross(u),
             out,
         };
-        let around = mesh.point_faces();
-        let mates = mesh.side_mates();
-        let mut triangles = Vec::new();
-        for f in nearby_faces(mesh, &run.points, origin, reach) {
-            if !wraps && normals.of(f).0.dot(out) < FACING {
-                continue;
-            }
-            let ring = &mesh.faces[f as usize].vertices;
-            let corners: Vec<DVec3> = (ring.iter())
-                .map(|&v| normals.corner(f, v, around.of(v)))
-                .collect();
-            // A polygon too broken to split has no surface to follow.
-            for t in mesh.surface_triangles(f as usize).unwrap_or_default() {
-                let points = t.map(|i| mesh.vertices[ring[i] as usize]);
-                let middle = points.iter().sum::<DVec3>() / 3.;
-                let open = |a: usize, b: usize| {
-                    let n = ring.len();
-                    ((a + 1) % n == b && mates.of(f as usize, a).is_none())
-                        || ((b + 1) % n == a && mates.of(f as usize, b).is_none())
-                };
-                triangles.push(Triangle {
-                    points,
-                    normals: t.map(|i| corners[i]),
-                    flat: points.map(|p| frame.flat(p)),
-                    middle,
-                    size: points.iter().map(|p| p.distance(middle)).fold(0., f64::max),
-                    open: [open(t[0], t[1]), open(t[1], t[2]), open(t[2], t[0])],
-                });
-            }
-        }
+        let (around, mates) = (mesh.point_faces(), mesh.side_mates());
+        let (around, mates): (&PointFaces, &SideMates) = (&around, &mates);
+        let faces: Vec<u32> = (faces.into_iter())
+            .filter(|&f| wraps || normals.of(f).0.dot(out) >= FACING)
+            .collect();
+        let triangles: Vec<Triangle> = (faces.par_iter().with_min_len(SHARE))
+            .flat_map_iter(|&f| face_triangles(mesh, f, &frame, &normals, around, mates))
+            .collect();
         Self {
             frame,
             wraps,
             reach,
             grid: Grid::new(&triangles),
             triangles,
+            tree: OnceLock::new(),
         }
     }
 
@@ -320,35 +418,52 @@ impl Surface {
         best.map(|(_, i, w)| (i, w))
     }
 
-    /// The nearest place on the surface: its triangle and corner weights.
-    fn nearest(&self, p: DVec3) -> Option<(usize, DVec3)> {
-        let mut best: Option<(f64, usize, DVec3)> = None;
-        for (i, t) in self.triangles.iter().enumerate() {
-            let far = best.map_or(f64::INFINITY, |(d, ..)| d);
-            if p.distance(t.middle) - t.size >= far {
-                continue;
-            }
-            let [a, b, c] = t.points;
-            let q = closest_on_triangle(p, a, b, c);
-            let d = q.distance(p);
-            if d < far {
-                let n = (b - a).cross(c - a);
-                let area = n.length_squared();
-                if area > 0. {
-                    let y = (q - a).cross(c - a).dot(n) / area;
-                    let z = (b - a).cross(q - a).dot(n) / area;
-                    best = Some((d, i, DVec3::new(1. - y - z, y, z)));
-                }
-            }
-        }
-        best.map(|(_, i, w)| (i, w))
+    /// Call it before threads share the surface: making the tree is itself
+    /// split over the threads, and one waiting for another would hang.
+    fn tree(&self) -> &Background {
+        self.tree.get_or_init(|| {
+            let points = self.triangles.iter().flat_map(|t| t.points).collect();
+            let corners = (0..self.triangles.len() as u32).map(|i| [3 * i, 3 * i + 1, 3 * i + 2]);
+            Background::of_triangles(points, corners.collect())
+        })
     }
 
-    /// Where a point that was at `from` goes for the flat place `to`.
-    fn place(&self, from: DVec3, to: DVec3) -> DVec3 {
+    /// The nearest place on the surface: its triangle and corner weights.
+    fn nearest(&self, p: DVec3) -> Option<(usize, DVec3)> {
+        let (i, q) = self.tree().nearest_triangle(p)?;
+        let [a, b, c] = self.triangles[i].points;
+        let n = (b - a).cross(c - a);
+        let area = n.length_squared();
+        let y = (q - a).cross(c - a).dot(n) / area;
+        let z = (b - a).cross(q - a).dot(n) / area;
+        Some((i, DVec3::new(1. - y - z, y, z)))
+    }
+
+    /// Where points go: each was at the first place and its flat place is
+    /// the second. With no surface at all that is where it stays.
+    fn place(&self, moves: &[(DVec3, DVec3)]) -> Vec<DVec3> {
+        let moves = || moves.par_iter().with_min_len(SHARE);
         if self.wraps {
-            return self.nearest(to).map_or(from, |(t, w)| self.at(t, w).0);
+            self.tree();
+            return moves().map(|&(_, to)| self.settle(to).0).collect();
         }
+        let met: Vec<Option<DVec3>> = moves().map(|&(from, to)| self.along(from, to)).collect();
+        if met.iter().any(Option::is_none) {
+            self.tree();
+        }
+        (met.into_par_iter().zip(moves()))
+            .map(|(p, &(from, to))| p.unwrap_or_else(|| self.past_the_edge(from, to)))
+            .collect()
+    }
+
+    /// The nearest place on the rounded surface, and its direction there.
+    fn settle(&self, p: DVec3) -> (DVec3, DVec3) {
+        (self.nearest(p)).map_or((p, DVec3::ZERO), |(t, w)| self.at(t, w))
+    }
+
+    /// Where the line along the frame through the flat place `to` meets the
+    /// surface, if it does.
+    fn along(&self, from: DVec3, to: DVec3) -> Option<DVec3> {
         let want = self.frame.flat(to);
         let depth = self.frame.depth(from);
         let mut aim = want;
@@ -367,34 +482,33 @@ impl Surface {
             }
             aim -= off;
         }
-        match best {
-            Some((_, p)) => p,
-            None => self.past_the_edge(from, want, depth),
-        }
+        best.map(|(_, p)| p)
     }
 
     /// A place the surface doesn't reach: off an open border it goes on
     /// straight; past a corner or the shape's outline the point stops there.
-    fn past_the_edge(&self, from: DVec3, want: DVec2, depth: f64) -> DVec3 {
-        let wanted = self.frame.point(want) + self.frame.out * depth;
+    fn past_the_edge(&self, from: DVec3, to: DVec3) -> DVec3 {
+        let base = self.frame.point(self.frame.flat(to));
+        let wanted = base + self.frame.out * self.frame.depth(from);
         let Some((t, w)) = self.nearest(wanted) else {
-            return from;
+            return to;
         };
         let (p, normal) = self.at(t, w);
         let on = |side: usize| w[(side + 2) % 3] <= EDGE_SLACK;
-        let open = (0..3).any(|side| self.triangles[t].open[side] && on(side));
+        let t = &self.triangles[t];
+        // At a corner the nearest triangle may only touch the border there.
+        let open = (0..3).any(|i| (t.open[i] && on(i)) || (t.rim[i] && w[i] >= 1. - EDGE_SLACK));
         let lean = normal.dot(self.frame.out);
         if !open || lean < STEEP {
             return p;
         }
-        let base = self.frame.point(want);
         base + self.frame.out * ((p - base).dot(normal) / lean)
     }
 }
 
 /// The run's normal turned to point out of the surface, and whether the run
 /// goes round the shape instead of lying on one side of it.
-fn facing(mesh: &Mesh, run: &Run, normal: DVec3, normals: &mut Normals) -> (DVec3, bool) {
+fn facing(mesh: &Mesh, run: &Run, normal: DVec3, normals: &Normals) -> (DVec3, bool) {
     let around = mesh.point_faces();
     let faces: BTreeSet<u32> = (run.points.iter())
         .flat_map(|&v| around.of(v))
@@ -417,49 +531,99 @@ fn facing(mesh: &Mesh, run: &Run, normal: DVec3, normals: &mut Normals) -> (DVec
 
 /// Points inside the runs that hang together, and the runs round them.
 struct Inside {
+    /// The inside points, then the border points next to them.
     points: Vec<u32>,
+    /// How many of `points` are inside.
+    inner: usize,
     runs: BTreeSet<usize>,
-    /// Each point's neighbours along the mesh's edges.
-    rings: BTreeMap<u32, Vec<u32>>,
+    /// Each inside point's neighbours along the mesh's edges, as places in
+    /// `points`, and where each one's start in the list.
+    rings: Vec<u32>,
+    starts: Vec<u32>,
+}
+impl Inside {
+    fn inner(&self) -> &[u32] {
+        &self.points[..self.inner]
+    }
+    /// The average of inside point `i`'s neighbours.
+    fn middle(&self, i: usize, at: &[DVec3]) -> DVec3 {
+        let ring = &self.rings[self.starts[i] as usize..self.starts[i + 1] as usize];
+        ring.iter().map(|&u| at[u as usize]).sum::<DVec3>() / ring.len() as f64
+    }
 }
 
 fn insides(mesh: &Mesh, runs: &[Run], inner: &[u32]) -> Vec<Inside> {
     let around = mesh.point_faces();
-    let ring = |v: u32| -> Vec<u32> {
-        let mut out = BTreeSet::new();
+    // Every point next to `v` along an edge, once.
+    let ring = |v: u32, out: &mut Vec<u32>| {
+        out.clear();
         for &f in around.of(v) {
             let c = &mesh.faces[f as usize].vertices;
             for i in (0..c.len()).filter(|&i| c[i] == v) {
-                out.insert(c[(i + 1) % c.len()]);
-                out.insert(c[(i + c.len() - 1) % c.len()]);
-            }
-        }
-        out.into_iter().collect()
-    };
-    let run_of: FxHashMap<u32, usize> = (runs.iter().enumerate())
-        .flat_map(|(i, r)| r.points.iter().map(move |&v| (v, i)))
-        .collect();
-    let mut left: BTreeSet<u32> = inner.iter().copied().collect();
-    let mut out = Vec::new();
-    while let Some(first) = left.pop_first() {
-        let mut patch = Inside {
-            points: vec![first],
-            runs: BTreeSet::new(),
-            rings: BTreeMap::new(),
-        };
-        let mut next = 0;
-        while next < patch.points.len() {
-            let v = patch.points[next];
-            next += 1;
-            let ring = ring(v);
-            for u in &ring {
-                if left.remove(u) {
-                    patch.points.push(*u);
-                } else if let Some(&r) = run_of.get(u) {
-                    patch.runs.insert(r);
+                for u in [c[(i + 1) % c.len()], c[(i + c.len() - 1) % c.len()]] {
+                    if !out.contains(&u) {
+                        out.push(u);
+                    }
                 }
             }
-            patch.rings.insert(v, ring);
+        }
+    };
+    let mut is_inner = vec![false; mesh.vertices.len()];
+    for &v in inner {
+        is_inner[v as usize] = true;
+    }
+    let mut run_of = vec![NONE; mesh.vertices.len()];
+    for (i, run) in runs.iter().enumerate() {
+        for &v in &run.points {
+            run_of[v as usize] = i as u32;
+        }
+    }
+    let mut place = vec![NONE; mesh.vertices.len()];
+    let mut near = Vec::new();
+    let mut out = Vec::new();
+    for &first in inner {
+        if place[first as usize] != NONE {
+            continue;
+        }
+        let mut patch = Inside {
+            points: vec![first],
+            inner: 0,
+            runs: BTreeSet::new(),
+            rings: Vec::new(),
+            starts: vec![0],
+        };
+        place[first as usize] = 0;
+        // Neighbours by point number first: the border's places come after
+        // the last inside point's.
+        let mut next = 0;
+        while next < patch.points.len() {
+            ring(patch.points[next], &mut near);
+            next += 1;
+            for &u in &near {
+                if is_inner[u as usize] && place[u as usize] == NONE {
+                    place[u as usize] = patch.points.len() as u32;
+                    patch.points.push(u);
+                }
+            }
+            patch.rings.extend(&near);
+            patch.starts.push(patch.rings.len() as u32);
+        }
+        patch.inner = patch.points.len();
+        let border = patch.inner;
+        for u in &mut patch.rings {
+            let v = *u as usize;
+            if !is_inner[v] && place[v] == NONE {
+                place[v] = patch.points.len() as u32;
+                patch.points.push(*u);
+                if run_of[v] != NONE {
+                    patch.runs.insert(run_of[v] as usize);
+                }
+            }
+            *u = place[v];
+        }
+        // Another patch may share this border.
+        for &v in &patch.points[border..] {
+            place[v as usize] = NONE;
         }
         out.push(patch);
     }
@@ -479,47 +643,75 @@ fn place_inside(
     weight: &dyn Fn(u32) -> f64,
 ) {
     let old = |v: u32| mesh.vertices[v as usize];
-    let overhang = surface.wraps
-        || (patch.points.iter())
-            .any(|&v| surface.place(old(v), old(v)).distance(old(v)) > surface.reach * OVERHANG);
+    let overhang = surface.wraps || {
+        let still: Vec<(DVec3, DVec3)> =
+            (patch.inner().iter()).map(|&v| (old(v), old(v))).collect();
+        (surface.place(&still).iter().zip(&still))
+            .any(|(p, (was, _))| p.distance(*was) > surface.reach * OVERHANG)
+    };
     // Seen along the frame an overhang would fold up, so there each pass
     // slides the points along the surface itself.
+    if overhang {
+        surface.tree();
+    }
     let settle = |p: DVec3| {
-        if !overhang {
-            return surface.frame.point(surface.frame.flat(p));
-        }
-        (surface.nearest(p)).map_or(p, |(t, w)| surface.at(t, w).0)
-    };
-    let mut at: FxHashMap<u32, DVec3> = FxHashMap::default();
-    for (&v, ring) in &patch.rings {
-        let shift = (lead.filter(|l| l.inner.contains(&v))).map_or(DVec3::ZERO, |l| l.offset);
-        at.insert(v, settle(old(v) + shift));
-        for &u in ring.iter().filter(|u| !patch.rings.contains_key(u)) {
-            let p = out.vertices[u as usize];
-            at.insert(u, if overhang { p } else { settle(p) });
-        }
-    }
-    for _ in 0..iterations {
-        let moved: Vec<(u32, DVec3)> = (patch.rings.iter())
-            .map(|(&v, ring)| {
-                let sum = ring.iter().map(|u| at[u]).sum::<DVec3>();
-                let middle = sum / ring.len() as f64;
-                (v, if overhang { settle(middle) } else { middle })
-            })
-            .collect();
-        at.extend(moved);
-    }
-    for &v in &patch.points {
-        let (p, k) = (old(v), weight(v));
-        if k == 0. {
-            continue;
-        }
-        let to = p + (at[&v] - p) * k;
-        out.vertices[v as usize] = if overhang {
-            settle(to)
+        if overhang {
+            surface.settle(p)
         } else {
-            surface.place(p, to)
-        };
+            (surface.frame.point(surface.frame.flat(p)), DVec3::ZERO)
+        }
+    };
+    let (mut at, mut ups): (Vec<DVec3>, Vec<DVec3>) = (patch.points.par_iter())
+        .with_min_len(SHARE)
+        .enumerate()
+        .map(|(i, &v)| {
+            if i >= patch.inner {
+                let p = out.vertices[v as usize];
+                return if overhang {
+                    (p, DVec3::ZERO)
+                } else {
+                    settle(p)
+                };
+            }
+            let shift = (lead.filter(|l| l.inner.contains(&v))).map_or(DVec3::ZERO, |l| l.offset);
+            settle(old(v) + shift)
+        })
+        .unzip();
+    let mut moved = at.clone();
+    for pass in 1..=iterations {
+        (moved[..patch.inner].par_iter_mut().zip(&mut ups))
+            .with_min_len(SHARE)
+            .enumerate()
+            .for_each(|(i, (to, up))| {
+                let middle = patch.middle(i, &at);
+                if !overhang {
+                    *to = middle;
+                    return;
+                }
+                // Only sideways: the middle itself lies inside a tube, as
+                // near to one face as to the next, and would slip.
+                *to = middle - *up * (middle - at[i]).dot(*up);
+                if pass % SLIDE_PASSES == 0 {
+                    (*to, *up) = surface.settle(*to);
+                }
+            });
+        std::mem::swap(&mut at, &mut moved);
+    }
+    let moves: Vec<(u32, (DVec3, DVec3))> = (patch.inner().iter().zip(&at))
+        .map(|(&v, &to)| (v, old(v), to, weight(v)))
+        .filter(|(.., k)| *k != 0.)
+        .map(|(v, p, to, k)| (v, (p, p + (to - p) * k)))
+        .collect();
+    let (points, moves): (Vec<u32>, Vec<_>) = moves.into_iter().unzip();
+    let placed = if overhang {
+        (moves.par_iter().with_min_len(SHARE))
+            .map(|&(_, to)| settle(to).0)
+            .collect()
+    } else {
+        surface.place(&moves)
+    };
+    for (v, p) in points.into_iter().zip(placed) {
+        out.vertices[v as usize] = p;
     }
 }
 
@@ -546,13 +738,16 @@ pub(super) fn keep_curve(
             .map(|t| t + offset)
             .collect();
         let inside = (patches.iter().filter(|p| p.runs.contains(&index)))
-            .flat_map(|p| p.points.iter().map(|&v| mesh.vertices[v as usize]));
+            .flat_map(|p| p.inner().iter().map(|&v| mesh.vertices[v as usize]));
         let surface = Surface::new(mesh, run, targets.iter().copied().chain(inside));
-        for ((&v, &p), t) in run.points.iter().zip(&pos).zip(&targets) {
-            let k = weight(v);
-            if k != 0. {
-                out.vertices[v as usize] = surface.place(p, p + (*t - p) * k);
-            }
+        let moves: Vec<(u32, (DVec3, DVec3))> = (run.points.iter().zip(&pos).zip(&targets))
+            .map(|((&v, &p), &t)| (v, (p, t), weight(v)))
+            .filter(|(.., k)| *k != 0.)
+            .map(|(v, (p, t), k)| (v, (p, p + (t - p) * k)))
+            .collect();
+        let (points, moves): (Vec<u32>, Vec<_>) = moves.into_iter().unzip();
+        for (v, p) in points.into_iter().zip(surface.place(&moves)) {
+            out.vertices[v as usize] = p;
         }
         surfaces.insert(index, surface);
     }
