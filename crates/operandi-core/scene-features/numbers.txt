@@ -81,3 +81,4 @@
 281 edge_bevel_step_auto_weld
 282 radial_keep_curve
 283 volume_scene_lights
+284 grow_pattern
