@@ -1819,6 +1819,8 @@ impl Operandi {
         let geometry = &data.geometry;
         let screen = |q: &[DVec2]| q.iter().map(|&p| uv.to_screen(r, p)).collect::<Vec<Pos2>>();
         let mut hits = Vec::new();
+        // Edges with both of their UV sides inside the outline.
+        let mut whole = std::collections::BTreeSet::new();
         match self.editor.scene.selection.mode {
             Mode::Polygon => {
                 for (f, _, q) in &geometry.polygons {
@@ -1843,11 +1845,14 @@ impl Operandi {
                     for i in 0..v.len() {
                         let j = (i + 1) % v.len();
                         let key = (v[i].min(v[j]), v[i].max(v[j]));
-                        if !seen.contains(&key)
-                            && lasso::eligible(&region, &screen(&[q[i], q[j]]), false)
-                        {
-                            seen.insert(key);
-                            hits.push((Component::Edge(key.0, key.1), *f));
+                        if !lasso::eligible(&region, &screen(&[q[i], q[j]]), false) {
+                            continue;
+                        }
+                        let edge = Component::Edge(key.0, key.1);
+                        if seen.insert(key) {
+                            hits.push((edge, *f));
+                        } else {
+                            whole.insert(key);
                         }
                     }
                 }
@@ -1873,9 +1878,30 @@ impl Operandi {
             });
         }
         if let Some(before) = before {
-            self.remember_uv_edge_picks(map, before, how, hits);
+            self.remember_lasso_sides(map, before, how, hits, &whole);
         }
         self.run(Command::EndSelection { cancel: false });
+    }
+
+    /// The UV sides of lassoed edges. An edge in `whole` had both sides
+    /// inside the outline, so it is selected on both: no side is kept.
+    fn remember_lasso_sides(
+        &mut self,
+        map: String,
+        mut before: operandi_core::Selection,
+        how: ClickHow,
+        hits: Vec<(Component, u32)>,
+        whole: &std::collections::BTreeSet<(u32, u32)>,
+    ) {
+        let (both, one): (Vec<_>, Vec<_>) = hits.into_iter().partition(
+            |(hit, _)| matches!(hit, Component::Edge(a, b) if whole.contains(&(*a, *b))),
+        );
+        if how != ClickHow::Replace && !both.is_empty() {
+            // Forget a side picked earlier.
+            self.remember_uv_edge_picks(map.clone(), before, ClickHow::Remove, both);
+            before = self.editor.scene.selection.clone();
+        }
+        self.remember_uv_edge_picks(map, before, how, one);
     }
 
     /// Keep the UV side on the scene selection so every Move and Sew entry
