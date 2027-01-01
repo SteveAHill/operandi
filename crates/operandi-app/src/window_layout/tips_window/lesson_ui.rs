@@ -5,6 +5,7 @@ use super::lesson_play::{Did as Play, Playing};
 use super::tip::with_keys;
 use super::ui::record;
 use super::{Did, View};
+use crate::controls::unavailable::{Gate, unless};
 use crate::*;
 
 /// The Tips and Lessons buttons' row.
@@ -119,7 +120,8 @@ impl Operandi {
         }
         let buttons = ui.horizontal_wrapped(|ui| {
             let mut add = |ui: &mut Ui, name, tip, on: bool, play| {
-                let button = ui.add_enabled(on, Button::new(name)).on_hover_text(tip);
+                let why = unless(on, "What is left is already being shown");
+                let button = ui.gated(why, Button::new(name)).on_hover_text(tip);
                 record(name, button.rect);
                 if button.clicked() {
                     did = Some(play);
