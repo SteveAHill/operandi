@@ -1207,12 +1207,21 @@ impl Operandi {
         title: &str,
         catalog: crate::add_browser::Catalog,
     ) -> Option<String> {
+        let kept = self.add_browser_size(title);
         let (state, anchor) = self.add_browsers.get_mut(key)?;
+        // It opens at the size it was last dragged to (AB-10).
+        if let Some(size) = kept.filter(|_| !state.is_shown()) {
+            state.window = size;
+        }
         let out = crate::add_browser::show(ctx, key, title, *anchor, &catalog, state);
+        let resized = out.resized.then_some(state.window);
         // #280: a pinned browser leaves the keys to the app unless the
         // pointer is over it.
         if state.open && state.owns_keys {
             self.menu_owned_input = true;
+        }
+        if let Some(size) = resized {
+            self.keep_add_browser_size(title, size);
         }
         out.added
     }
