@@ -218,6 +218,7 @@
     - [Multiresolution](sculpting/multiresolution.md)
     - [Sculpt HUD](sculpting/sculpt-hud.md)
 - [Materials](materials/basics.md)
+    - [Clone brush](materials/clone-brush.md)
     - [How materials are saved](materials/how-materials-are-saved.md)
     - [Online libraries](materials/online-libraries.md)
     - [Preset Browser layouts](materials/preset-browser-layouts.md)
