@@ -871,7 +871,8 @@ fn built_in_polygons_and_uvs(
         "operandi.uv.rectangle" => {
             let d = crate::generator_ops::RectangleOptions::default();
             Command::UvRectangle(crate::generator_ops::RectangleOptions {
-                map: opt_str(a, "name")?.map_or(d.map, str::to_owned),
+                // No name: the mesh's default map, picked when it runs (#3189).
+                map: opt_str(a, "name")?.unwrap_or_default().to_owned(),
                 pack: opt_bool(a, "pack")?.unwrap_or(d.pack),
                 gaps: a.get("gaps").map(num).transpose()?.unwrap_or(d.gaps),
                 uniform_x: opt_bool(a, "uniformX")?.unwrap_or(d.uniform_x),
