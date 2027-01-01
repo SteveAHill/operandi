@@ -128,14 +128,18 @@ const MOVING_SAMPLES: f64 = 4.0e7;
 /// Fewest view-ray steps a budget leaves.
 const FEWEST_STEPS: f64 = 24.0;
 
-/// The window is busy (playback, scrubbing, a running Simulate, the
-/// pointer held down, the view being turned): volumes draw with the
-/// moving budget, so each redraw is quick and the window answers at once.
-static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+thread_local! {
+    /// The window is busy (playback, scrubbing, a running Simulate, the
+    /// pointer held down, the view being turned): volumes draw with the
+    /// moving budget, so each redraw is quick and the window answers at once.
+    /// One per thread: a view is set up and drawn on the same one, and tests
+    /// running side by side don't change each other's.
+    static BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// Set before each viewport frame (view_world.rs).
 pub(crate) fn set_busy(busy: bool) {
-    BUSY.store(busy, std::sync::atomic::Ordering::Relaxed);
+    BUSY.set(busy);
 }
 
 /// A volume's steps and shadow steps for this frame: its own, or fewer
@@ -826,7 +830,7 @@ impl Renderer {
     /// the scene lights draw with it and a coarser light grid. One change
     /// draws in full at once; from the second in a row on, quickly.
     fn pace(&mut self, frame: &Frame<'_>, changes: u32) -> (bool, bool) {
-        let busy = BUSY.load(std::sync::atomic::Ordering::Relaxed);
+        let busy = BUSY.get();
         let moved = (self.prepared.get(&frame.view)).is_some_and(|p| p.camera != *frame.camera);
         self.unfinished |= changes > 1 && !busy;
         (busy || moved, busy || changes > 1)
