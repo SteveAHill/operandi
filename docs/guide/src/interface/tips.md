@@ -1,4 +1,4 @@
-<!-- help-ids: Tips, operandi.help.tips, operandi.help.starOnGitHub ; template: concept ; since: 0.1.2 -->
+<!-- help-ids: Tips, operandi.help.tips, operandi.help.lessons, operandi.help.starOnGitHub ; template: concept ; since: 0.1.2 -->
 # Tips
 
 The **Tips** window shows one short tip at a time: a new feature, or
@@ -20,6 +20,32 @@ brings a new one.
 - Esc or the close button closes the window.
 
 The keys a tip mentions are the ones you have set in the **Input Map**.
+
+## Lessons
+
+Click **Lessons** at the top of the window or panel, then **Start Lesson**. A
+lesson teaches one thing by having you do it. The first one is **Bevel**.
+
+It opens in a practice scene of its own, next to yours in the Items list, with
+every tool at its normal settings. Your scene, your tool settings and your tool
+bar tab come back when the lesson ends.
+
+The step to do now is lit, and a step is ticked as soon as it is done. Use its
+key, a menu or a button: any way counts. Undo works too, and the lesson goes back
+with you.
+
+- **Goal Only**, **Short** and **Detailed** choose how much it tells you.
+  Operandi remembers your choice.
+- **Show Me** does the step once, then undoes it so you can do it. A click or a
+  key stops it early.
+- **Skip Step** does the step for you and goes on.
+- **Stop Lesson** closes the practice scene and goes back to yours. So does
+  closing the Tips window.
+
+Esc drops the tool, as it does anywhere else. It doesn't end the lesson.
+
+To keep what you made, save the practice scene with **File > Save As…**. It is
+then an ordinary scene and stays open after the lesson.
 
 ## Keep the tips open
 

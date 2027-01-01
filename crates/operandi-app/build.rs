@@ -20,6 +20,7 @@ fn main() {
     embed_shipped_layouts();
     embed_rendered_icons();
     embed_tips();
+    embed_lessons();
     set_windows_main_stack();
     embed_windows_icon();
     find_linux_libpython();
@@ -280,4 +281,28 @@ fn embed_tips() {
     out.push(']');
     let target = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("tips.rs");
     std::fs::write(target, out).expect("write the list of tips");
+}
+
+/// The lessons in the Tips window (tips_window/lesson.rs): every `*.json` in
+/// `assets/lessons`, in file name order.
+fn embed_lessons() {
+    let root = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let dir = std::path::Path::new(&root).join("assets/lessons");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let entries = std::fs::read_dir(&dir).expect("assets/lessons");
+    let mut files: Vec<std::path::PathBuf> = entries
+        .map(|e| e.expect("assets/lessons").path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    files.sort();
+    let mut out = String::from("&[\n");
+    for file in &files {
+        println!("cargo:rerun-if-changed={}", file.display());
+        let id = file.file_stem().unwrap().to_string_lossy();
+        let path = file.display().to_string();
+        out.push_str(&format!("    ({id:?}, include_str!({path:?})),\n"));
+    }
+    out.push(']');
+    let target = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("lessons.rs");
+    std::fs::write(target, out).expect("write the list of lessons");
 }
