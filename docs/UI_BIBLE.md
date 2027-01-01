@@ -1092,6 +1092,13 @@ type icons and names; the selected rows darker with names in accent.
 - **UIC-145** Empty list: header and column lines still show, and the
   body is blank, with no "nothing here" message [ref].
 
+- **UIC-147** **Delete x:** a list may opt in to a small x at the right
+  end of the row under the pointer, selected or not. [ref] One click
+  deletes that row alone and keeps the rest of the selection; where the
+  row menu's Delete would ask first, so does the x. The second click of a
+  double-click does nothing, so it can't take the row that moved up. First
+  used by Items (#3203). [OP]
+
 ### Per-panel differences (everything else is shared)
 - **UIC-150 Items:** tool row = Add Item ▾ · Select · Filter · icon
   toggles · funnel (item-list-header spec). State columns = visibility,
