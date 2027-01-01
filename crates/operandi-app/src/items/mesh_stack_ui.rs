@@ -582,6 +582,7 @@ fn rule_kind_rows(
         | SelKind::Falloff { .. }
         | SelKind::ConditionalLoop(..) => other_rule_rows(ui, kind, active_falloff),
         SelKind::GrowShrink { .. }
+        | SelKind::GrowPattern { .. }
         | SelKind::BoundaryEdges {}
         | SelKind::Loop {}
         | SelKind::Ring {} => reshape_rows(ui, kind),
@@ -743,6 +744,37 @@ fn measure_rule_rows(ui: &mut Ui, kind: &mut SelKind) {
 fn reshape_rows(ui: &mut Ui, kind: &mut SelKind) {
     use crate::form::{Unit, rows};
     match kind {
+        SelKind::GrowPattern {
+            steps,
+            offset,
+            pattern,
+        } => {
+            rows::number_d(
+                ui,
+                "Steps",
+                steps,
+                2,
+                Unit::Count,
+                0..=GROW_STEPS_LIMIT as u32,
+                "How many rings to reach from the selection below",
+            );
+            rows::number_d(
+                ui,
+                "Offset",
+                offset,
+                0,
+                Unit::Count,
+                -GROW_STEPS_LIMIT..=GROW_STEPS_LIMIT,
+                "Shift the starting position in the pattern. Negative values wrap backwards",
+            );
+            rows::text_d(
+                ui,
+                "Pattern",
+                pattern,
+                "10",
+                "Repeat from the starting selection. 1 or T keeps a ring, 0 or F skips it. For example, 10 keeps every other ring",
+            );
+        }
         SelKind::GrowShrink { steps } => {
             rows::number_d(
                 ui,
