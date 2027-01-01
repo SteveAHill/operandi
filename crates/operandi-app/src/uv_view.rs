@@ -835,7 +835,7 @@ impl Operandi {
         let mut uv = self.uv_views.get(&view).cloned().unwrap_or_default();
         uv.rect = r;
         if !self.is_uv_editor(view) {
-            self.view_dot(ui, view, r, whole);
+            self.view_dot_input(ui, view, r, whole);
         }
         if active {
             self.viewport_rect = r;
@@ -846,6 +846,9 @@ impl Operandi {
         let painter = ui.painter_at(r);
         self.paint_uv_view(&painter, view, r, &uv);
         self.uv_view_header(ui, r, &mut uv);
+        if !self.is_uv_editor(view) {
+            self.paint_view_dot(ui, view, whole);
+        }
         self.show_uv_pointer(ui, &response, r, &uv);
         self.uv_views.insert(view, uv);
         if strip > 0. {
