@@ -963,7 +963,7 @@ fn other_rule_rows(
                 50.,
                 Unit::Percent,
                 0.0..=100.0,
-                "The chance each connected part is picked",
+                "The chance of selecting each polygon island independently",
             );
         }
         SelKind::Symmetric { x, y, z, tolerance } => {

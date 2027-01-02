@@ -524,7 +524,7 @@ impl SelKind {
                 Self::PolygonIslandsBySpacing(Default::default()),
             ),
             (
-                "Select Random Parts",
+                "Select Random Polygon Island",
                 SelKind::RandomParts {
                     seed: 314159265,
                     chance: 50.,
@@ -681,7 +681,7 @@ impl SelKind {
             Self::PolygonsBySpacing(_) => spacing::Target::Polygons.label(),
             Self::VerticesBySpacing(_) => spacing::Target::Vertices.label(),
             Self::PolygonIslandsBySpacing(_) => spacing::Target::PolygonIslands.label(),
-            Self::RandomParts { .. } => "Select Random Parts",
+            Self::RandomParts { .. } => "Select Random Polygon Island",
             Self::VertexEdges { .. } => "Select Vertices by Edge Count",
             Self::Symmetric { .. } => "Select Symmetric",
             Self::UvSeam { .. } => "Select Edges by UV Seam",
@@ -1343,7 +1343,7 @@ impl SelOp {
                 }
             }
             SelKind::RandomParts { seed, chance } => {
-                finite(&[*chance], "Select Random Parts")?;
+                finite(&[*chance], "Select Random Polygon Island")?;
                 let (part, count) = el.parts();
                 let p = chance.clamp(0., 100.) / 100.;
                 let chosen: Vec<bool> = (0..count)

@@ -148,7 +148,7 @@ fn the_selection_menu_keeps_its_order() {
         "Select Polygons by Spacing",
         "Select Vertices by Spacing",
         "Select Polygon Islands by Spacing",
-        "Select Random Parts",
+        "Select Random Polygon Island",
         "Select Triangles",
         "Select Quads",
         "Select N-gons",
